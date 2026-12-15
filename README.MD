@@ -29,7 +29,7 @@ pwsh -File ./distribution/Build.ps1
 pwsh -File ./distribution/Build-Setup.ps1
 ```
 
-便携版构建脚本会在 bin 目录生成 ZIP 和 SHA-256 校验文件。版本号取自 OmniBox.csproj。公开发布前，请核对版本、第三方许可、签名和发布说明。脚本只在本地构建，不上传任何文件。推送与项目版本对应的版本标签（如 v0.3.0）会触发 GitHub Actions，在 Windows 上构建并校验安装包、便携包，使用 distribution/Release.md 发布 GitHub Release。
+便携版构建脚本会在 bin 目录生成 ZIP 和 SHA-256 校验文件。版本号取自 OmniBox.csproj。公开发布前，请核对版本、第三方许可、签名和发布说明。脚本只在本地构建，不上传任何文件。推送与项目版本对应的版本标签（如 v0.4.0）会触发 GitHub Actions，在 Windows 上构建并校验安装包、便携包，使用 distribution/Release.md 发布 GitHub Release。
 
 核心设计理念：
 
@@ -53,7 +53,7 @@ pwsh -File ./distribution/Build-Setup.ps1
 - 识别时仅加载本地文件，优先使用 CUDA，CUDA 不可用时使用 CPU。每个文件运行独立进程，结束后释放资源。超过 100 秒的录音会在约 90 至 100 秒间的低音量处切分，分段处可能出现断句误差。
 录音会临时解码为 WAV，结束后自动删除。设置与最近 150 条记录保存在 %LOCALAPPDATA%\OmniBox。
 
-开发环境为 Windows x64、.NET 11 SDK。使用 dotnet restore -s https://api.nuget.org/v3/index.json 和 dotnet build -c Release -o bin/Compare 构建。FFmpeg 和 FFprobe 可放在程序旁、C:\ffmpeg\bin 或 PATH 中。
+开发环境为 Windows x64、.NET 11 SDK。使用 dotnet restore -s https://api.nuget.org/v3/index.json 和 dotnet build -c Release 构建。FFmpeg 和 FFprobe 可放在程序旁、C:\ffmpeg\bin 或 PATH 中。
 
 
 ## 剪辑与新增工具
@@ -66,6 +66,10 @@ pwsh -File ./distribution/Build-Setup.ps1
 - 在「全部工具」或「AI 工具」打开「提示词管理」，可按标题和正文搜索、复制、编辑或删除提示词。首次保存时创建 `%LOCALAPPDATA%\OmniBox\prompts.json`，文件为明文，备份时请单独复制。
 - 批量重命名直接修改原文件名，支持前后缀、查找替换和编号，保留扩展名。先核对预览，再确认执行。遇到已存在的目标名称会中止。
 
+
+## 货币转换
+
+从侧栏或「全部工具」打开，默认美元换人民币。支持 31 种货币，金额只在本机计算。打开页面或点击「更新汇率」会从 [Frankfurter](https://frankfurter.dev/) 获取参考汇率，网络不可用时沿用上次缓存。可勾选「手动汇率」输入每单位原币对应的目标币金额。互换时保留输入金额并取手动汇率的倒数，选择其他币种后恢复参考汇率。「快捷换算」提供人民币转美元、美元转人民币、台币转人民币、港币转人民币和日元转人民币五个按钮，切换时保留输入金额。
 
 ## AI 工具 · Codex 用量
 
@@ -82,7 +86,7 @@ JSON 支持拖入文件，左侧编辑和校验，右侧双击字段或值行内
 ## 图标和回归测试
 
 ICO 默认每张图片生成一个含七个尺寸的文件。选择「按尺寸分别导出」时每张图片生成七个带尺寸后缀的文件。
-在项目目录运行 dotnet bin/Compare/OmniBox.dll --audit "$pwd\obj\samples" 可运行界面和队列检查。样片目录应包含 test.png（320×180）、test.wav（超过 2 秒）、portrait.mp4（有音轨，7 秒）、test.docx（单页）。每次运行在样片目录生成单独的 audit 子目录，内有 audit.log 和导出结果。额外处理逻辑测试使用 --extras 参数。
+在项目目录运行 dotnet bin/Release/net11.0-windows/OmniBox.dll --audit "$pwd\obj\samples" 可运行界面和队列检查。样片目录应包含 test.png（320×180）、test.wav（超过 2 秒）、portrait.mp4（有音轨，7 秒）、test.docx（单页）。每次运行在样片目录生成单独的 audit 子目录，内有 audit.log 和导出结果。额外处理逻辑测试使用 --extras 参数。
 
 
 ## 文件预览与裁剪

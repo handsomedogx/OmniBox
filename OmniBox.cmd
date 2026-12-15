@@ -1,9 +1,2 @@
 @echo off
-start "" "%~dp0bin\Compare\OmniBox.exe"
-
-
-
-
-
-
-
+start "" "%~dp0bin\Release\net11.0-windows\OmniBox.exe"

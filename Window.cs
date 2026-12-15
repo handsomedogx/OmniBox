@@ -23,13 +23,13 @@ partial class Box : Window
         if (audit) { store = Directory.CreateDirectory(Path.Combine(args[1], "audit-" + Guid.NewGuid().ToString("N"))).FullName; }
         var box = new Box(); if (args is ["--task-check", var tdir]) box.Loaded += async (_, _) => await box.CheckTaskDashboard(tdir); if (args is ["--qwen-check", var qdir]) box.Loaded += async (_, _) => await box.CheckQwen(qdir); if (audit) box.Loaded += async (_, _) => await box.Audit(args[1]); if (args.Length == 2 && args[0] == "--ui") box.Loaded += async (_, _) => await box.CheckUI(args[1]); if (args is ["--compare"]) box.Tool(21, null); app.Run(box);
     }
-    static string[] labels = ["视频剪辑", "音频剪辑", "提取音频", "图片转格式", "图片压缩", "Word 转 PDF", "语音转文字", "语音模型", "输出文件夹", "ICO 生成", "图片裁剪", "视频转 GIF", "音量调整", "PDF 转图片", "图片转 PDF", "JSON 格式化", "Base64 编解码", "时间戳转换", "正则测试", "文件哈希", "二维码生成", "文本对比", "批量重命名", "提示词管理", "Codex 用量"];
-    static string[] hints = ["多段保留、删除与拼接", "裁剪音乐与录音", "从视频导出独立音轨", "PNG、JPG、WebP、BMP", "调整画质与体积", "保留原文档排版", "离线生成文字或字幕", "管理 Whisper 和 Qwen", "浏览已导出的文件", "生成多尺寸图标", "拖动框选画面", "截取片段生成动图", "调整音频或视频音量", "逐页导出 PNG 或 JPG", "多张图片合成一份文档", "格式化、转义与树形编辑", "UTF-8 文本转换", "秒、毫秒与本地时间", "匹配内容与位置", "SHA-256、SHA-512、MD5", "生成并保存 PNG", "逐字高亮，定位增删改", "替换、前后缀与编号", "整理、搜索与复制提示词", "本地会话与 Token 趋势"];
+    static string[] labels = ["视频剪辑", "音频剪辑", "提取音频", "图片转格式", "图片压缩", "Word 转 PDF", "语音转文字", "语音模型", "输出文件夹", "ICO 生成", "图片裁剪", "视频转 GIF", "音量调整", "PDF 转图片", "图片转 PDF", "JSON 格式化", "Base64 编解码", "时间戳转换", "正则测试", "文件哈希", "二维码生成", "文本对比", "批量重命名", "提示词管理", "Codex 用量", "货币转换"];
+    static string[] hints = ["多段保留、删除与拼接", "裁剪音乐与录音", "从视频导出独立音轨", "PNG、JPG、WebP、BMP", "调整画质与体积", "保留原文档排版", "离线生成文字或字幕", "管理 Whisper 和 Qwen", "浏览已导出的文件", "生成多尺寸图标", "拖动框选画面", "截取片段生成动图", "调整音频或视频音量", "逐页导出 PNG 或 JPG", "多张图片合成一份文档", "格式化、转义与树形编辑", "UTF-8 文本转换", "秒、毫秒与本地时间", "匹配内容与位置", "SHA-256、SHA-512、MD5", "生成并保存 PNG", "逐字高亮，定位增删改", "替换、前后缀与编号", "整理、搜索与复制提示词", "本地会话与 Token 趋势", "多币种换算与手动汇率"];
     static string[] formats = ["mp4", "mp3 wav flac m4a", "mp3 wav flac m4a", "png jpg webp bmp", "webp jpg", "pdf", "txt srt", "", "", "ico", "png jpg webp", "gif", "mp3 wav flac m4a", "png jpg", "pdf"];
     static string[] types = ["mp4 mov mkv avi webm m4v ts flv", "mp3 wav flac m4a aac ogg wma opus", "png jpg jpeg webp bmp tif tiff avif", "doc docx rtf"];
-    static int[][] groups = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], [3, 4, 9, 10, 14], [0, 2, 11, 12, 6], [1, 2, 12, 6, 7], [5, 13, 14], [], [], [15, 16, 17, 18, 19, 20, 21], [22, 19], [23, 24]];
-    static string[] icons = ["\uE8C6", "\uE8D6", "\uE896", "\uEB9F", "\uE73F", "\uEA90", "\uE720", "\uE950", "\uE8B7", "\uE7F4", "\uE7A8", "\uE714", "\uE767", "\uE91B", "\uEA90", "\uE943", "\uE8AB", "\uE823", "\uE721", "\uE72E", "\uED14", "\uE8C8", "\uE8AC", "\uE8BD", "\uE9D9"];
-    static string[] colors = ["#AE97FF", "#62DBCD", "#5CD6AE", "#7CAFFF", "#75C7FF", "#FF967C", "#FFCD78", "#DF9CFB", "#B1B8CC", "#82BCFF", "#78D9FF", "#BF97FF", "#72E4CA", "#FF987D", "#FFBC91", "#7FABFF", "#C699FF", "#69D6C0", "#FF9D92", "#FFCD78", "#83D2FF", "#BEA1FF", "#F6B886", "#70DCC5", "#83B4FF"];
+    static int[][] groups = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, CurrencyTool], [3, 4, 9, 10, 14], [0, 2, 11, 12, 6], [1, 2, 12, 6, 7], [5, 13, 14], [], [], [15, 16, 17, 18, 19, 20, 21], [22, 19], [23, 24]];
+    static string[] icons = ["\uE8C6", "\uE8D6", "\uE896", "\uEB9F", "\uE73F", "\uEA90", "\uE720", "\uE950", "\uE8B7", "\uE7F4", "\uE7A8", "\uE714", "\uE767", "\uE91B", "\uEA90", "\uE943", "\uE8AB", "\uE823", "\uE721", "\uE72E", "\uED14", "\uE8C8", "\uE8AC", "\uE8BD", "\uE9D9", "\uE8C7"];
+    static string[] colors = ["#AE97FF", "#62DBCD", "#5CD6AE", "#7CAFFF", "#75C7FF", "#FF967C", "#FFCD78", "#DF9CFB", "#B1B8CC", "#82BCFF", "#78D9FF", "#BF97FF", "#72E4CA", "#FF987D", "#FFBC91", "#7FABFF", "#C699FF", "#69D6C0", "#FF9D92", "#FFCD78", "#83D2FF", "#BEA1FF", "#F6B886", "#70DCC5", "#83B4FF", "#65DDB9"];
     static string[] categories = ["全部工具", "图片处理", "视频处理", "音频处理", "文档处理", "任务记录", "设置", "开发者工具", "文件工具", "AI 工具"];
     static string[] glyphs = ["\uECA5", "\uEB9F", "\uE714", "\uE8D6", "\uE8A5", "\uE81C", "\uE713", "\uE943", "\uE8B7", "\uE9D9"];
     static string store = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniBox");
@@ -39,7 +39,7 @@ partial class Box : Window
     TextBlock status = T("", 12, "#64D9B0"), count = T("", 12);
     MediaElement? player;
     DispatcherTimer timer = new();
-    const int AiCategory = 9, FilePreviewScreen = int.MaxValue;
+    const int CurrencyTool = 25, AiCategory = 9, FilePreviewScreen = int.MaxValue;
     int screen = -1;
     public record Entry(string Name, string State, string Result, double? Seconds = null);
     List<Entry> history = [];
@@ -106,13 +106,22 @@ partial class Box : Window
     {
         nav.Children.Clear();
         var brand = Row(new Image { Source = Icon, Width = 30, Height = 30 }, T("OmniBox", 21, bold: true)); brand.Margin = new(6, 0, 0, 16); nav.Children.Add(brand); NavigationButtons();
-        foreach (int i in new[] { 0, 1, 2, 3, 4, AiCategory, 7, 8, 5, 6 })
+        void Link(string icon, string title, bool active, Action open, int gap = 4)
+        {
+            var color = active ? "#B8C7FF" : "#B7BDCA";
+            var button = B(Row(Glyph(icon, 16, color), T(title, 14, color, active)), open,
+                active ? "#28304B" : "Transparent");
+            button.Margin = new(0, gap, 0, 0);
+            nav.Children.Add(button);
+        }
+        foreach (int i in new[] { 0, 1, 2, 3, 4, AiCategory, 7, 8 })
         {
             bool active = id == i || (i == AiCategory && groups[AiCategory].Contains(id - 10));
-            var c = active ? "#B8C7FF" : "#B7BDCA";
-            var b = B(Row(Glyph(glyphs[i], 16, c), T(categories[i], 14, c, active)), () => Home(i), active ? "#28304B" : "Transparent");
-            b.Margin = new(0, i == 5 ? 28 : 4, 0, 0); nav.Children.Add(b);
+            Link(glyphs[i], categories[i], active, () => Home(i));
         }
+        Link(icons[CurrencyTool], labels[CurrencyTool], id == 10 + CurrencyTool, () => Tool(CurrencyTool, null));
+        Link(glyphs[5], categories[5], id == 5, () => Home(5), 28);
+        Link(glyphs[6], categories[6], id == 6, () => Home(6));
     }
     void Home(int id)
     {
@@ -142,8 +151,8 @@ partial class Box : Window
         Cards(groups[0][..9]);
         Add(T("图片、影音与 PDF", 17, bold: true), 23);
         Cards(groups[0][9..15]);
-        Add(T("开发者与文件工具", 17, bold: true), 23);
-        Cards(groups[0][15..23]);
+        Add(T("开发者、文件与换算工具", 17, bold: true), 23);
+        Cards(groups[0][15..]);
         Add(T(categories[AiCategory], 17, bold: true), 23);
         Cards(groups[AiCategory]);
     }

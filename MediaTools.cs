@@ -13,6 +13,7 @@ partial class Box
         {
             if (files != null && id is 0 or 1 or 11) { rebuildView = () => Tool(id, files); await Edit(id, files); if (pageToken == timer) rebuildView = null; return; }
             if (id == 21) { ComparePage(); return; }
+            if (id == CurrencyTool) { CurrencyPage(); return; }
             if (id == 24) { CodexPage(); return; }
             if (id == 23) { PromptPage(); return; }
             if (id != 10 || files == null) Head(labels[id], id == 15 ? JsonHint : hints[id]); if (id == 15) { JsonPage(); return; }

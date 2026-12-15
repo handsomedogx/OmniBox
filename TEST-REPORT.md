@@ -98,3 +98,9 @@ JSON 树行内编辑测试使用模拟剪贴板和控件事件，验证占位行
 - Tested SHA-256 verification and price cache reuse. Confirmed separate billing settings by provider and model, including automatic tiers, standard rates, custom prices and persistence.
 - Checked quota estimation with 61% and $11.06, decimal percentages, invalid values and the filtered cost shortcut.
 - Ran the packaged Windows x64 executable with --extras against local samples. Passed. Local packaging used the cached .NET 11.0.0 runtime.
+
+## 0.4.0 · 2026-12-15
+
+- Verified the currency page through the sidebar and the All Tools card. Tested automatic exchange rates, cached results offline, manual rates, reverse conversion, same-currency amounts and invalid inputs.
+- Verified all five currency shortcuts with 123.45 as the unchanged input amount. Confirmed no keyboard shortcuts were assigned.
+- Built Release with no warnings or errors. The packaged Windows x64 application passed --extras using the local .NET 11.0.0 runtime.
