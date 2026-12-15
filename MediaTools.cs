@@ -13,9 +13,17 @@ partial class Box
         {
             if (files != null && id is 0 or 1 or 11) { rebuildView = () => Tool(id, files); await Edit(id, files); if (pageToken == timer) rebuildView = null; return; }
             if (id == 21) { ComparePage(); return; }
+            if (id == 24) { CodexPage(); return; }
+            if (id == 23) { PromptPage(); return; }
             if (id != 10 || files == null) Head(labels[id], id == 15 ? JsonHint : hints[id]); if (id == 15) { JsonPage(); return; }
             if (id >= 15 && id <= 21) { Developer(id, files); return; }
-            if (id == 6 && !File.Exists(model)) { rebuildView = () => Tool(id, files); Models(() => Tool(id, files)); return; }
+            if (id == 6)
+            {
+                void Refresh() { screen = -1; Tool(id, files); }
+                rebuildView = Refresh;
+                if (useQwen ? !QwenReady : !File.Exists(model)) { Models(Refresh); return; }
+                SpeechOptions(Refresh);
+            }
             if (files == null) { DropBox(id); return; }
             if (id == 22) { Rename(files); return; }
             if (id != 10) Add(Row(B("重新选择", () => Pick(id)), T($"共 {files.Length} 个文件")));
@@ -32,7 +40,7 @@ partial class Box
             bool Video(string path) => Allowed(0).Contains(Path.GetExtension(path).TrimStart('.').ToLowerInvariant());
             bool video = id == 12 && files.Any(Video);
             if (video && !files.All(Video)) throw new Exception("音量调整请将视频和音频分批添加");
-            var fmt = Choice(video ? "MP4" : formats[id].ToUpperInvariant());
+            var fmt = Choice(id == 6 && useQwen ? "TXT" : video ? "MP4" : formats[id].ToUpperInvariant());
             var lang = Choice("中文 自动检测 英语 日语");
             var dpi = Choice("150 96 200 300");
             var quality = new Slider { Minimum = 10, Maximum = 100, Value = 80, Width = 230 };
@@ -68,7 +76,7 @@ partial class Box
                 Add(list); Show(0); Add(Row(B("上移", () => Move(-1)), B("下移", () => Move(1)), T("按列表顺序合并，默认存到首张图片所在目录。", 12)));
             }
             Add(Row(T("输出格式"), fmt));
-            if (id == 6) Add(Row(T("语音语言"), lang, T(Path.GetFileName(model), 12, "#ABB4C9")));
+            if (id == 6) Add(Row(T("语音语言"), lang, T(useQwen ? Qwen.Name : Path.GetFileName(model), 12, "#ABB4C9")));
             if (id is 3 or 4)
             {
                 var value = T("80"); quality.ValueChanged += (_, _) => value.Text = ((int)quality.Value).ToString();
@@ -84,7 +92,7 @@ partial class Box
                     var vf = filter();
                     foreach (var file in files.Take(id == 14 ? 1 : files.Length))
                         foreach (int size in id == 9 && iconMode.SelectedIndex == 1 ? Engine.IconSizes : new[] { 0 })
-                            queue.Enqueue(new Job(id, file, dir, IconSize: size, Ext: fmt.SelectedItem.ToString()!.ToLowerInvariant(), Quality: (int)quality.Value, Lang: new[] { "zh", "auto", "en", "ja" }[lang.SelectedIndex], Model: model, Pages: id == 14 ? files : null, Filter: vf, Width: int.Parse(dpi.SelectedItem.ToString()!), Volume: (int)volume.Value));
+                            queue.Enqueue(new Job(id, file, dir, IconSize: size, Ext: fmt.SelectedItem.ToString()!.ToLowerInvariant(), Quality: (int)quality.Value, Lang: new[] { "zh", "auto", "en", "ja" }[lang.SelectedIndex], Model: id == 6 && useQwen ? qwenDir : model, QwenPython: id == 6 && useQwen ? Qwen.Python(store) : null, Pages: id == 14 ? files : null, Filter: vf, Width: int.Parse(dpi.SelectedItem.ToString()!), Volume: (int)volume.Value));
                     Home(5); ProcessQueue();
                 }
                 catch (Exception ex) { Note(ex.Message); }

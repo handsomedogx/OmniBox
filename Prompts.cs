@@ -1,0 +1,180 @@
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+partial class Box
+{
+    sealed record Prompt(string Title, string Body);
+
+    void PromptPage()
+    {
+        rebuildView = () => Tool(23, null);
+        Head("提示词管理", "仅保存在本机，按最近编辑时间排列。");
+        var path = Path.Combine(store, "prompts.json");
+        string? Read()
+        {
+            try { return File.ReadAllText(path); }
+            catch (FileNotFoundException) { return null; }
+        }
+        string? snapshot;
+        List<Prompt> items;
+        try
+        {
+            snapshot = Read();
+            items = snapshot == null ? [] : JsonSerializer.Deserialize<List<Prompt>>(snapshot) ?? throw new JsonException();
+            if (items.Any(p => p?.Title == null || p.Body == null)) throw new JsonException();
+        }
+        catch (Exception ex)
+        {
+            Add(T("无法读取提示词，原文件已保留。请检查 prompts.json。", 14, "#FFAA99"));
+            Add(T(ex.Message, 12));
+            Add(B("打开数据目录", () => Open(store)));
+            return;
+        }
+
+        var search = Field();
+        search.Width = double.NaN;
+        var summary = T("", 13, "#AAB4CB");
+        var list = new StackPanel();
+        search.Padding = new(10, 7, 10, 7);
+        var bar = new DockPanel();
+        var create = B("＋ 新建提示词", () => EditPrompt(null), "#465ABB");
+        create.Margin = new(12, 0, 0, 0);
+        DockPanel.SetDock(create, Dock.Right);
+        bar.Children.Add(create);
+        bar.Children.Add(search);
+        Add(T("搜索标题或正文", 13), 22);
+        Add(bar, 6);
+        Add(summary);
+        Add(list, 8);
+        search.TextChanged += (_, _) => Render();
+        shortcut = e =>
+        {
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
+            {
+                search.Focus();
+                search.SelectAll();
+                e.Handled = true;
+            }
+        };
+
+        bool Save(List<Prompt> next)
+        {
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using var guard = new FileStream(path + ".lock", FileMode.Create, FileAccess.Write,
+                    FileShare.None, 1, FileOptions.DeleteOnClose);
+                if (Read() != snapshot) throw new IOException("提示词文件已更新，请重新打开提示词管理后再修改。");
+                var json = JsonSerializer.Serialize(next, new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(temp, json);
+                File.Move(temp, path, true);
+                snapshot = json;
+                items = next;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Note("保存失败。" + ex.Message);
+                return false;
+            }
+            finally
+            {
+                try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+
+        void EditPrompt(Prompt? original)
+        {
+            var panel = new DockPanel { Margin = new(22) };
+            var dialog = new Window
+            {
+                Owner = this, Title = original == null ? "新建提示词" : "编辑提示词",
+                Width = 600, Height = 510, MinWidth = 400, MinHeight = 340,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = Background, FontFamily = FontFamily, FontSize = FontSize, Content = panel
+            };
+            var title = Field(original?.Title ?? "");
+            title.Width = double.NaN;
+            title.Padding = new(10, 7, 10, 7);
+            title.Margin = new(0, 6, 0, 16);
+            var body = Area(200);
+            body.Height = double.NaN;
+            body.Text = original?.Body ?? "";
+            body.Margin = new(0, 6, 0, 16);
+            var initialBody = body.Text;
+            bool saved = false;
+            void Commit()
+            {
+                if (string.IsNullOrWhiteSpace(title.Text)) { Note("请输入标题。"); title.Focus(); return; }
+                if (string.IsNullOrWhiteSpace(body.Text)) { Note("请输入提示词正文。"); body.Focus(); return; }
+                if (!Save([new(title.Text.Trim(), body.Text), .. items.Where(p => !ReferenceEquals(p, original))])) return;
+                saved = true;
+                dialog.Close();
+                search.Clear();
+                Render();
+                scroll.ScrollToTop();
+            }
+            var buttons = Row(B("取消", dialog.Close), B("保存", Commit, "#465ABB"));
+            buttons.HorizontalAlignment = HorizontalAlignment.Right;
+            DockPanel.SetDock(buttons, Dock.Bottom);
+            panel.Children.Add(buttons);
+            foreach (FrameworkElement control in new FrameworkElement[] { T("标题"), title, T("正文") })
+            {
+                DockPanel.SetDock(control, Dock.Top);
+                panel.Children.Add(control);
+            }
+            panel.Children.Add(body);
+            dialog.Loaded += (_, _) => title.Focus();
+            dialog.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; Commit(); }
+                else if (e.Key == Key.Escape) dialog.Close();
+            };
+            dialog.Closing += (_, e) =>
+            {
+                if (!saved && (title.Text != (original?.Title ?? "") || body.Text != initialBody))
+                    e.Cancel = MessageBox.Show(dialog, "放弃未保存的修改？", "提示词管理", MessageBoxButton.YesNo,
+                        MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes;
+            };
+            dialog.ShowDialog();
+        }
+
+        void Render()
+        {
+            list.Children.Clear();
+            var query = search.Text.Trim();
+            foreach (var item in items)
+            {
+                if (!item.Title.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                    !item.Body.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+                var card = new DockPanel();
+                var actions = Row(B("复制", () =>
+                {
+                    try { Clipboard.SetText(item.Body); summary.Text = "已复制正文 · " + item.Title; }
+                    catch (Exception ex) { Note(ex.Message); }
+                }, "#334474"), B("编辑", () => EditPrompt(item)), B("删除", () =>
+                {
+                    if (MessageBox.Show(this, $"删除「{item.Title}」？", "提示词管理", MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes &&
+                        Save(items.Where(p => !ReferenceEquals(p, item)).ToList())) Render();
+                }));
+                actions.Margin = new(12, 0, 0, 0);
+                DockPanel.SetDock(actions, Dock.Right);
+                card.Children.Add(actions);
+                var text = new StackPanel();
+                text.Children.Add(T(item.Title, 15, bold: true));
+                var preview = T(item.Body.ReplaceLineEndings(" "), 13, "#AAB4CB");
+                preview.Margin = new(0, 6, 0, 0);
+                text.Children.Add(preview);
+                card.Children.Add(text);
+                list.Children.Add(new Border { Background = C("#191B23"), CornerRadius = new(10),
+                    Padding = new(16), Margin = new(0, 0, 0, 10), Child = card });
+            }
+            summary.Text = items.Count == 0 ? "还没有提示词，点击「新建提示词」添加第一条。" :
+                query.Length == 0 ? $"共 {items.Count} 条" : $"找到 {list.Children.Count} 条，共 {items.Count} 条";
+        }
+        Render();
+    }
+}

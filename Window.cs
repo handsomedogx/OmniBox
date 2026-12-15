@@ -11,6 +11,7 @@ using System.Windows.Markup;
 
 partial class Box : Window
 {
+    static readonly string AppVersion = typeof(Box).Assembly.GetName().Version!.ToString(3);
     [STAThread]
     static void Main(string[] args)
     {
@@ -20,17 +21,17 @@ partial class Box : Window
         var app = new Application { ThemeMode = ThemeMode.Dark };
         bool audit = args.Length == 2 && args[0] == "--audit";
         if (audit) { store = Directory.CreateDirectory(Path.Combine(args[1], "audit-" + Guid.NewGuid().ToString("N"))).FullName; }
-        var box = new Box(); if (audit) box.Loaded += async (_, _) => await box.Audit(args[1]); if (args.Length == 2 && args[0] == "--ui") box.Loaded += async (_, _) => await box.CheckUI(args[1]); if (args is ["--compare"]) box.Tool(21, null); app.Run(box);
+        var box = new Box(); if (args is ["--task-check", var tdir]) box.Loaded += async (_, _) => await box.CheckTaskDashboard(tdir); if (args is ["--qwen-check", var qdir]) box.Loaded += async (_, _) => await box.CheckQwen(qdir); if (audit) box.Loaded += async (_, _) => await box.Audit(args[1]); if (args.Length == 2 && args[0] == "--ui") box.Loaded += async (_, _) => await box.CheckUI(args[1]); if (args is ["--compare"]) box.Tool(21, null); app.Run(box);
     }
-    static string[] labels = ["视频剪辑", "音频剪辑", "提取音频", "图片转格式", "图片压缩", "Word 转 PDF", "语音转文字", "语音模型", "输出文件夹", "ICO 生成", "图片裁剪", "视频转 GIF", "音量调整", "PDF 转图片", "图片转 PDF", "JSON 格式化", "Base64 编解码", "时间戳转换", "正则测试", "文件哈希", "二维码生成", "文本对比", "批量重命名"];
-    static string[] hints = ["多段保留、删除与拼接", "裁剪音乐与录音", "从视频导出独立音轨", "PNG、JPG、WebP、BMP", "调整画质与体积", "保留原文档排版", "离线生成文字或字幕", "选择本地 Whisper 模型", "浏览已导出的文件", "生成多尺寸图标", "拖动框选画面", "截取片段生成动图", "调整音频或视频音量", "逐页导出 PNG 或 JPG", "多张图片合成一份文档", "格式化、转义与树形编辑", "UTF-8 文本转换", "秒、毫秒与本地时间", "匹配内容与位置", "SHA-256、SHA-512、MD5", "生成并保存 PNG", "逐字高亮，定位增删改", "替换、前后缀与编号"];
+    static string[] labels = ["视频剪辑", "音频剪辑", "提取音频", "图片转格式", "图片压缩", "Word 转 PDF", "语音转文字", "语音模型", "输出文件夹", "ICO 生成", "图片裁剪", "视频转 GIF", "音量调整", "PDF 转图片", "图片转 PDF", "JSON 格式化", "Base64 编解码", "时间戳转换", "正则测试", "文件哈希", "二维码生成", "文本对比", "批量重命名", "提示词管理", "Codex 用量"];
+    static string[] hints = ["多段保留、删除与拼接", "裁剪音乐与录音", "从视频导出独立音轨", "PNG、JPG、WebP、BMP", "调整画质与体积", "保留原文档排版", "离线生成文字或字幕", "管理 Whisper 和 Qwen", "浏览已导出的文件", "生成多尺寸图标", "拖动框选画面", "截取片段生成动图", "调整音频或视频音量", "逐页导出 PNG 或 JPG", "多张图片合成一份文档", "格式化、转义与树形编辑", "UTF-8 文本转换", "秒、毫秒与本地时间", "匹配内容与位置", "SHA-256、SHA-512、MD5", "生成并保存 PNG", "逐字高亮，定位增删改", "替换、前后缀与编号", "整理、搜索与复制提示词", "本地会话与 Token 趋势"];
     static string[] formats = ["mp4", "mp3 wav flac m4a", "mp3 wav flac m4a", "png jpg webp bmp", "webp jpg", "pdf", "txt srt", "", "", "ico", "png jpg webp", "gif", "mp3 wav flac m4a", "png jpg", "pdf"];
     static string[] types = ["mp4 mov mkv avi webm m4v ts flv", "mp3 wav flac m4a aac ogg wma opus", "png jpg jpeg webp bmp tif tiff avif", "doc docx rtf"];
-    static int[][] groups = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22], [3, 4, 9, 10, 14], [0, 2, 11, 12, 6], [1, 2, 12, 6, 7], [5, 13, 14], [], [], [15, 16, 17, 18, 19, 20, 21], [22, 19]];
-    static string[] icons = ["\uE8C6", "\uE8D6", "\uE896", "\uEB9F", "\uE73F", "\uEA90", "\uE720", "\uE950", "\uE8B7", "\uE7F4", "\uE7A8", "\uE714", "\uE767", "\uE91B", "\uEA90", "\uE943", "\uE8AB", "\uE823", "\uE721", "\uE72E", "\uED14", "\uE8C8", "\uE8AC"];
-    static string[] colors = ["#AE97FF", "#62DBCD", "#5CD6AE", "#7CAFFF", "#75C7FF", "#FF967C", "#FFCD78", "#DF9CFB", "#B1B8CC", "#82BCFF", "#78D9FF", "#BF97FF", "#72E4CA", "#FF987D", "#FFBC91", "#7FABFF", "#C699FF", "#69D6C0", "#FF9D92", "#FFCD78", "#83D2FF", "#BEA1FF", "#F6B886"];
-    static string[] categories = ["全部工具", "图片处理", "视频处理", "音频处理", "文档处理", "任务记录", "设置", "开发者工具", "文件工具"];
-    static string[] glyphs = ["\uECA5", "\uEB9F", "\uE714", "\uE8D6", "\uE8A5", "\uE81C", "\uE713", "\uE943", "\uE8B7"];
+    static int[][] groups = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24], [3, 4, 9, 10, 14], [0, 2, 11, 12, 6], [1, 2, 12, 6, 7], [5, 13, 14], [], [], [15, 16, 17, 18, 19, 20, 21], [22, 19], [23, 24]];
+    static string[] icons = ["\uE8C6", "\uE8D6", "\uE896", "\uEB9F", "\uE73F", "\uEA90", "\uE720", "\uE950", "\uE8B7", "\uE7F4", "\uE7A8", "\uE714", "\uE767", "\uE91B", "\uEA90", "\uE943", "\uE8AB", "\uE823", "\uE721", "\uE72E", "\uED14", "\uE8C8", "\uE8AC", "\uE8BD", "\uE9D9"];
+    static string[] colors = ["#AE97FF", "#62DBCD", "#5CD6AE", "#7CAFFF", "#75C7FF", "#FF967C", "#FFCD78", "#DF9CFB", "#B1B8CC", "#82BCFF", "#78D9FF", "#BF97FF", "#72E4CA", "#FF987D", "#FFBC91", "#7FABFF", "#C699FF", "#69D6C0", "#FF9D92", "#FFCD78", "#83D2FF", "#BEA1FF", "#F6B886", "#70DCC5", "#83B4FF"];
+    static string[] categories = ["全部工具", "图片处理", "视频处理", "音频处理", "文档处理", "任务记录", "设置", "开发者工具", "文件工具", "AI 工具"];
+    static string[] glyphs = ["\uECA5", "\uEB9F", "\uE714", "\uE8D6", "\uE8A5", "\uE81C", "\uE713", "\uE943", "\uE8B7", "\uE9D9"];
     static string store = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniBox");
     string dir = "", model = "";
     StackPanel page = new(), nav = new();
@@ -38,8 +39,9 @@ partial class Box : Window
     TextBlock status = T("", 12, "#64D9B0"), count = T("", 12);
     MediaElement? player;
     DispatcherTimer timer = new();
+    const int AiCategory = 9, FilePreviewScreen = int.MaxValue;
     int screen = -1;
-    public record Entry(string Name, string State, string Result);
+    public record Entry(string Name, string State, string Result, double? Seconds = null);
     List<Entry> history = [];
     Queue<Job> queue = new();
     Job? current;
@@ -75,23 +77,24 @@ partial class Box : Window
     }
     Box()
     {
-        Title = "OmniBox"; Width = 1030; Height = 790; MinWidth = 850; MinHeight = 580; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Title = $"OmniBox  v{AppVersion}"; Icon = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/OmniBox.ico")); Width = 1030; Height = 790; MinWidth = 850; MinHeight = 580; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = C("#101116"); FontFamily = new("Segoe UI, Microsoft YaHei UI"); FontSize = 14;
         Directory.CreateDirectory(store);
         if (File.Exists(store + "/dir")) dir = File.ReadAllText(store + "/dir");
         if (File.Exists(store + "/model")) model = File.ReadAllText(store + "/model");
+        LoadSpeechSettings();
         try { history = JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(store + "/tasks.json")) ?? []; } catch { }
         var root = new DockPanel { Background = Background }; Content = root;
         var foot = new DockPanel { Background = C("#171920"), Height = 38 };
         DockPanel.SetDock(foot, Dock.Bottom); root.Children.Add(foot);
         count.Margin = new(18, 0, 24, 0); DockPanel.SetDock(count, Dock.Right); foot.Children.Add(count);
-        status.Margin = new(22, 0, 0, 0); foot.Children.Add(status);
+        status.Margin = new(22, 0, 0, 0); DockPanel.SetDock(status, Dock.Left); foot.Children.Add(status); SetupPerformance(foot);
         root.Children.Add(new Border { Width = 178, Background = C("#15171E"), Padding = new(15, 23, 15, 12), Child = new ScrollViewer { Content = nav, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
         scroll.Content = page; page.Margin = new(30, 26, 30, 24); root.Children.Add(scroll);
         EnableNavigation(); AllowDrop = true;
         PreviewDragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
-        PreviewDrop += (_, e) => { if (e.Data.GetData(DataFormats.FileDrop) is string[] files) { if (page.Tag is Action<string[], double> compare) compare(files, e.GetPosition(page).X); else Choose(files, screen >= 10 ? screen - 10 : -1); } e.Handled = true; };
-        Closing += (_, e) => { if (current != null) { e.Cancel = true; Note("任务仍在处理中，请完成后再关闭。"); } else Reset(); };
+        PreviewDrop += (_, e) => { if (e.Data.GetData(DataFormats.FileDrop) is string[] files) { if (page.Tag is Action<string[], double> compare) compare(files, e.GetPosition(page).X); else Choose(files, screen >= 10 && screen != FilePreviewScreen ? screen - 10 : -1); } e.Handled = true; };
+        Closing += (_, e) => { if (current != null || installingQwen) { e.Cancel = true; Note("任务仍在处理中，请完成后再关闭。"); } else { setup?.Cancel(); Reset(); } };
         Update(); Home(0);
     }
     void Reset()
@@ -102,12 +105,12 @@ partial class Box : Window
     void DrawNav(int id)
     {
         nav.Children.Clear();
-        var brand = Row(Glyph("\uF158", 25, "#95A9FF"), T("OmniBox", 21, bold: true)); brand.Margin = new(10, 0, 0, 16); nav.Children.Add(brand); NavigationButtons();
-        foreach (int i in new[] { 0, 1, 2, 3, 4, 7, 8, 5, 6 })
+        var brand = Row(new Image { Source = Icon, Width = 30, Height = 30 }, T("OmniBox", 21, bold: true)); brand.Margin = new(6, 0, 0, 16); nav.Children.Add(brand); NavigationButtons();
+        foreach (int i in new[] { 0, 1, 2, 3, 4, AiCategory, 7, 8, 5, 6 })
         {
-            var n = i; bool active = id == i;
+            bool active = id == i || (i == AiCategory && groups[AiCategory].Contains(id - 10));
             var c = active ? "#B8C7FF" : "#B7BDCA";
-            var b = B(Row(Glyph(glyphs[i], 16, c), T(categories[i], 14, c, active)), () => Home(n), active ? "#28304B" : "Transparent");
+            var b = B(Row(Glyph(glyphs[i], 16, c), T(categories[i], 14, c, active)), () => Home(i), active ? "#28304B" : "Transparent");
             b.Margin = new(0, i == 5 ? 28 : 4, 0, 0); nav.Children.Add(b);
         }
     }
@@ -117,14 +120,32 @@ partial class Box : Window
         if (id == 5) { Records(); return; }
         if (id == 6)
         {
-            Head("设置", "文件与任务记录保存在本机。"); Folder();
+            Head("设置", "文件与任务记录保存在本机。");
+            Add(Row(T($"OmniBox  v{AppVersion}   ·   Windows x64",15,bold:true),B("查看发布版本",()=>Open("https://github.com/handsomedogx/OmniBox/releases"))));
+            Folder();
             Add(T("本地组件", 17, bold: true), 32);
+            if (!MediaAvailable()) MediaPrompt();
             foreach (var exe in new[] { "ffmpeg", "ffprobe" }) try { Add(T(Engine.Bin(exe))); } catch (Exception ex) { Add(T(ex.Message)); }
             Add(T(Type.GetTypeFromProgID("Word.Application") == null ? "未安装 Word" : "Microsoft Word 已安装"));
             Models(() => Home(6)); return;
         }
-        Head(id == 0 ? "你的本地工具箱" : categories[id], "文件留在本机，离线也能处理。");
-        if (id != 7) DropBox(id == 8 ? 22 : -1); Add(T(id == 0 ? "常用工具" : "可用工具", 17, bold: true), 23); if (id == 0) { Cards(groups[0][..9]); Add(T("图片、影音与 PDF", 17, bold: true), 23); Cards(groups[0][9..15]); Add(T("开发者与文件工具", 17, bold: true), 23); Cards(groups[0][15..]); } else Cards(groups[id]);
+        Head(id == 0 ? "你的本地工具箱" : categories[id], id == AiCategory ? "管理常用提示词，查看本地 Codex 会话用量。" : "文件留在本机，离线也能处理。");
+        if (id == 0 && !MediaAvailable()) MediaPrompt();
+        if (id is not (7 or AiCategory)) DropBox(id == 8 ? 22 : -1);
+        if (id != 0)
+        {
+            if (id != AiCategory) Add(T("可用工具", 17, bold: true), 23);
+            Cards(groups[id]);
+            return;
+        }
+        Add(T("常用工具", 17, bold: true), 23);
+        Cards(groups[0][..9]);
+        Add(T("图片、影音与 PDF", 17, bold: true), 23);
+        Cards(groups[0][9..15]);
+        Add(T("开发者与文件工具", 17, bold: true), 23);
+        Cards(groups[0][15..23]);
+        Add(T(categories[AiCategory], 17, bold: true), 23);
+        Cards(groups[AiCategory]);
     }
     void DropBox(int id)
     {
@@ -137,7 +158,7 @@ partial class Box : Window
     }
     void Cards(int[] ids, string[]? files = null)
     {
-        var grid = new UniformGrid { Columns = 3 };
+        var grid = new UniformGrid { Columns = ids == groups[AiCategory] ? 2 : 3 };
         foreach (var id in ids)
         {
             var p = new StackPanel();
@@ -167,21 +188,8 @@ partial class Box : Window
         var ids = Enumerable.Range(0, 15).Where(i => i != 7 && i != 8).Where(i => files.All(f => File.Exists(f) && Allowed(i).Contains(Path.GetExtension(f).TrimStart('.').ToLowerInvariant()))).ToArray();
         if (ids.Length == 0 && id < 0) ids = [19, 22]; if (ids.Length == 0) { Note("没有适用于全部文件的工具，请按文件类型分批添加。"); return; }
         if (ids.Contains(id)) { Tool(id, files); return; }
-        StartPage(9); FileSelection(files); ToolSections(ids.Union([19, 22]).ToArray(), files);
+        StartPage(FilePreviewScreen); FileSelection(files); ToolSections(ids.Union([19, 22]).ToArray(), files);
     }
 
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
 

@@ -65,3 +65,36 @@ JSON 树行内编辑测试使用模拟剪贴板和控件事件，验证占位行
 - [x] 鼠标侧键后退、前进、分支与任务刷新
 - [x] 侧键保留预览文件、裁剪区域和 JSON 草稿
 - [x] 剪辑页侧键恢复与暂停
+
+## Qwen3-ASR integration · 2026-12-13
+
+- OmniBox 0.2.0 Release build passed with zero warnings and errors.
+- Optional Python worker uses qwen-asr 0.0.6, PyTorch/torchaudio 2.8.0+cu128 and Python 3.12.
+- Model and runtime are stored separately under %LOCALAPPDATA%\OmniBox\ai. No model weights are included in the installer.
+- Downloaded the full official 1.7B model from ModelScope and verified every file against the published SHA-256 manifest.
+- Real inference passed on CPU and RTX 5060 Ti 16 GB. Chinese synthetic audio transcribed exactly as expected.
+- WPF test passed for engine selection, Qwen TXT format, Engine.Execute, UTF-8 output, Whisper switching, back navigation and temporary WAV cleanup.
+- Installation script runtime-only mode passed and retained CUDA packages on a repeated invocation.
+- Long audio worker test passed with 205 seconds of audio. Three chunks preserved all samples in order with no duplication. All-zero audio chunks were skipped.
+- Qwen currently exports TXT only. Whisper remains available for SRT. No alignment model downloaded.
+- Inference uses local-only model loading and disabled Hugging Face telemetry. Each task releases its process after completion.
+- Limitations include no word timestamps and possible boundary transcription errors on long recordings. Quality was tested on a short synthetic Chinese sample, not a broad benchmark.
+
+## 0.2.1 dashboard verification · 2026-12-13
+
+- Release build passed without warnings/errors.
+- Rendered task dashboard at 1030 px and 850 px widths, including active, queued, successful, failed and empty states. Preview data is isolated and never saved to task history.
+- Confirmed model-loading progress is indeterminate and transcription-stage percentage is separate from elapsed time.
+- Live CPU, RAM, NVIDIA GPU and VRAM readings passed on this workstation. Values cover the whole system and update every three seconds.
+- Real GPU Qwen inference passed with local model at the user-configured D drive location, including loading and completed-audio progress events. UTF-8 stdout parsing verified.
+- FFmpeg progress events passed using real WAV output. Operations without a measurable duration retain indeterminate progress.
+- Previous task-history JSON remains supported. New history records include elapsed seconds.
+- Limitations remain explicit. Qwen progress advances once each segment completes. Loading does not provide a percentage. GPU metrics support the first NVIDIA GPU only. Remaining time is not estimated.
+
+## 0.3.0 · 2026-12-15
+
+- Verified the AI category, prompt and usage cards, back/forward navigation and file-preview history.
+- Checked Codex session and archive parsing, replay suppression, minute boundaries across midnight, source filters, refresh and reset.
+- Tested SHA-256 verification and price cache reuse. Confirmed separate billing settings by provider and model, including automatic tiers, standard rates, custom prices and persistence.
+- Checked quota estimation with 61% and $11.06, decimal percentages, invalid values and the filtered cost shortcut.
+- Ran the packaged Windows x64 executable with --extras against local samples. Passed. Local packaging used the cached .NET 11.0.0 runtime.

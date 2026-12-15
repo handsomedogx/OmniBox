@@ -336,7 +336,7 @@ partial class Box
             Tool(10, [pic]); await Wait(() => Btn("开始处理") != null, 100); UpdateLayout();
             var surface = All<CropSurface>().Single(); surface.Begin(surface.ScreenAt(30, 20)); surface.Drag(surface.ScreenAt(130, 90));
             SideButton(false); await Wait(() => All<Image>().Any(i => i.Source.Height > i.Source.Width), 100);
-            Assert(screen == 9, "预览"); SideButton(true); UpdateLayout();
+            Assert(screen == FilePreviewScreen, "预览"); SideButton(true); UpdateLayout();
             Assert(All<CropSurface>().Single().Region == new Int32Rect(30, 20, 100, 70), "选区丢失");
             Tool(15, null); All<TextEditor>().Single().Text = "[123]"; SideButton(false); SideButton(true);
             Assert(All<TextEditor>().Single().Text == "[123]", "草稿丢失");

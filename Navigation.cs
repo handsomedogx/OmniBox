@@ -51,7 +51,7 @@ partial class Box
     Visit Leave()
     {
         var id = screen;
-        Action? rebuild = id is >= 0 and <= 8 ? () => Home(id) : rebuildView;
+        Action? rebuild = id >= 0 && id < categories.Length ? () => Home(id) : rebuildView;
         var visit = rebuild != null ? new Visit(id, scroll.VerticalOffset, null, null, null, null, null, rebuild)
             : new Visit(id, scroll.VerticalOffset, page, timer, shortcut, jsonImport, resumeView, null);
         leaveView?.Invoke();
@@ -76,7 +76,7 @@ partial class Box
         if (screen >= 0)
         {
             var previous = Leave();
-            if (screen != id || id == 9 || id >= 10)
+            if (screen != id || id >= categories.Length)
             {
                 past.Add(previous);
                 if (past.Count > 12) past.RemoveAt(0);

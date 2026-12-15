@@ -1,0 +1,43 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - name: Build and verify Windows x64 packages
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content OmniBox.csproj -Raw)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw "Version mismatch" }
+          $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $compiler)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { throw "NSIS installation failed" }
+          }
+          ./distribution/Build-Setup.ps1 -Compiler $compiler
+          foreach ($file in "OmniBox-$version-win-x64.zip","OmniBox-Setup-$version-x64.exe") {
+            if ((Get-FileHash "bin/$file").Hash -ne (Get-Content "bin/$file.sha256").Split(' ')[0]) {
+              throw "Invalid checksum for $file"
+            }
+          }
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $v = $tag.Substring(1)
+          $zip = "bin/OmniBox-$v-win-x64.zip"
+          $exe = "bin/OmniBox-Setup-$v-x64.exe"
+          gh release create $tag --verify-tag --title "OmniBox $tag" --notes-file distribution/Release.md $exe "$exe.sha256" $zip "$zip.sha256"

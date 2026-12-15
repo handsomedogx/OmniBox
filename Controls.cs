@@ -6,6 +6,8 @@ partial class Box
 {
     void Models(Action refresh)
     {
+        SpeechOptions(refresh);
+        if (useQwen) return;
         Add(T("Whisper 语音模型", 17, bold: true), 26);
         Add(T("点击下方选项打开下载页，自行下载后选择本地文件。中文请使用多语言版。", 13, "#ADB4C5"));
         foreach (var (key, size, hint) in new[] { ("tiny", "77.7 MB", "轻量试用"), ("base", "148 MB", "日常短录音"), ("small", "488 MB", "推荐用于中文访谈"), ("medium", "1.53 GB", "复杂录音，耗时较长") })
@@ -73,39 +75,18 @@ partial class Box
     {
         try { File.WriteAllText(store + "/tasks.json", JsonSerializer.Serialize(history.Take(150))); } catch (IOException) { }
     }
-    static string NameOf(Job j) => labels[j.Tool] + (j.IconSize > 0 ? $" {j.IconSize}px" : "") + "   ·   " + Path.GetFileName(j.File);
+    static string NameOf(Job j) => labels[j.Tool] + (j.QwenPython != null ? " · Qwen" : "") + (j.IconSize > 0 ? $" {j.IconSize}px" : "") + "   ·   " + Path.GetFileName(j.File);
     async void ProcessQueue()
     {
         if (current != null) { Update(); return; }
         while (queue.TryDequeue(out var job))
         {
-            current = job; Update();
+            current = job; taskWatch.Restart(); taskProgress = new("准备文件"); Update();
             var name = $"{DateTime.Now:MM-dd HH:mm}   " + NameOf(job);
-            try { var result = await Task.Run(() => Engine.Execute(job)); history.Insert(0, new(name, "已完成", result)); }
-            catch (Exception ex) { history.Insert(0, new(name, "失败", ex.Message)); }
+            try { var result = await Task.Run(() => Engine.ExecuteTracked(job, p => Dispatcher.BeginInvoke(() => { if (!ReferenceEquals(current, job)) return; taskProgress = p; RefreshTaskProgress(); }))); history.Insert(0, new(name, "已完成", result, taskWatch.Elapsed.TotalSeconds)); }
+            catch (Exception ex) { history.Insert(0, new(name, "失败", ex.Message, taskWatch.Elapsed.TotalSeconds)); }
             Save();
         }
         current = null; Update();
     }
-    void Records()
-    {
-        Head("任务记录", "任务按顺序在本机运行，点击已完成的任务可打开所在目录。");
-        if (current != null) Add(T("处理中    " + NameOf(current), 15, "#B7C7FF"));
-        foreach (var j in queue) Add(T("等待中    " + NameOf(j)));
-        if (history.Count == 0 && current == null) Add(T("暂无任务", 14, "#ADB4C5"), 36);
-        if (history.Count > 0) Add(Row(B("清空记录", () => { history.Clear(); Save(); Home(5); })));
-        foreach (var e in history)
-        {
-            var p = new StackPanel();
-            p.Children.Add(T(e.State + "    " + e.Name, 14, e.State == "失败" ? "#FF9988" : "#75DABC"));
-            p.Children.Add(T(e.Result.Split('\n')[0], 12, "#A5AEC4"));
-            var b = B(p, () => { if (e.State == "已完成") Open(Path.GetDirectoryName(e.Result)!); else Note(e.Result); }, "#1B1E28");
-            b.ToolTip = e.Result; Add(b, 10);
-        }
-    }
 }
-
-
-
-
-
