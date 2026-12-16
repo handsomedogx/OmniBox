@@ -76,13 +76,6 @@ partial class Box
             tray.Height = width * 315 / 1464;
             tray.FontSize = Math.Clamp(width / 29, 27, 41);
         };
-        var accent = C(Palette.Accent);
-        tray.AddHandler(DragDrop.DragOverEvent, new DragEventHandler((_, e) =>
-        {
-            if (e.Data.GetDataPresent(DataFormats.FileDrop)) tray.BorderBrush = accent;
-        }), true);
-        tray.DragLeave += (_, _) => tray.BorderBrush = Brushes.Transparent;
-        tray.AddHandler(DragDrop.DropEvent, new DragEventHandler((_, _) => tray.BorderBrush = Brushes.Transparent), true);
         return tray;
     }
 

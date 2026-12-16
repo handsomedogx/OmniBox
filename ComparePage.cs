@@ -173,17 +173,24 @@ partial class Box
         var copy = Mini("复制差异", () => Clipboard.SetText(Report(left.Text, right.Text, changes)));
         var prev = Mini("上一处", () => Jump(active < 0 ? changes.Count - 1 : active - 1));
         var next = Mini("下一处", () => Jump(active + 1));
-        var title = new DockPanel();
-        var actions = Row(Mini("交换左右", () => { var a = left.Text; PutFile(left, right.Text); PutFile(right, a); }),
+        CancellationTokenSource? pending = null;
+        DateTimeOffset? lastEdit = null;
+        HistoryHeader(21, () => ShowToolLog(21, entry =>
+        {
+            if ((Unsaved(left) || Unsaved(right)) && !ConfirmDiscard("回填会替换当前两侧的对比文本，继续吗？")) return;
+            spaces.IsChecked = entry.IgnoreSpaces;
+            fold.IsChecked = entry.IgnoreCase;
+            PutFile(left, entry.Input);
+            PutFile(right, entry.Extra);
+            Recalculate(false);
+        }), Mini("交换左右", () => { var a = left.Text; PutFile(left, right.Text); PutFile(right, a); }),
             Mini("清空", () => { left.Document.Replace(0, left.Document.TextLength, ""); right.Document.Replace(0, right.Document.TextLength, ""); }));
-        DockPanel.SetDock(actions, Dock.Right); title.Children.Add(actions); title.Children.Add(ToolHeading(21)); Add(title, 0);
         var filters = new DockPanel(); var options = Row(spaces, fold, sync); DockPanel.SetDock(options, Dock.Right); filters.Children.Add(options);
         filters.Children.Add(T("输入或拖入文本文件，自动对比。", 13, muted)); Add(filters, 13);
         Add(edits, 17);
         var stats = new DockPanel(); var controls = Row(pos, prev, next, copy); DockPanel.SetDock(controls, Dock.Right); stats.Children.Add(controls); stats.Children.Add(Row(summary, minus, plus)); Add(stats, 18);
         Add(list, 10);
         TrackSize(edits, () => { double h = Math.Max(365, ActualHeight - 305); edits.Height = h * .61; list.Height = h * .39; });
-        CancellationTokenSource? pending = null;
         void Paint()
         {
             leftPaint.Ranges = changes.Select(c => c.Old).Where(s => s.Count > 0).ToArray();
@@ -192,10 +199,11 @@ partial class Box
             copy.IsEnabled = prev.IsEnabled = next.IsEnabled = changes.Count > 0;
             copy.Opacity = prev.Opacity = next.Opacity = changes.Count > 0 ? 1 : .4;
         }
-        async void Recalculate()
+        async void Recalculate(bool save = true)
         {
             pending?.Cancel(); pending = new(); var ct = pending.Token;
             active = -1; changes = []; minus.Text = plus.Text = pos.Text = ""; rows.Children.Clear(); Paint();
+            if (!save || left.Document.TextLength == 0 || right.Document.TextLength == 0) lastEdit = null;
             if (left.Document.TextLength == 0 && right.Document.TextLength == 0) { summary.Text = "等待输入"; return; }
             summary.Text = "对比中…";
             try
@@ -206,6 +214,12 @@ partial class Box
                 var diff = await Task.Run(() => Compare(a, b, skip, folded, ct), ct);
                 if (ct.IsCancellationRequested) return;
                 changes = diff; Paint();
+                if (save && a.Length > 0 && b.Length > 0)
+                {
+                    var now = DateTimeOffset.Now;
+                    RememberTool(21, new(now, "文本对比", a, b, IgnoreSpaces: skip, IgnoreCase: folded), lastEdit);
+                    lastEdit = now;
+                }
                 if (changes.Count == 0) { summary.Text = a == b ? "两段文本完全相同" : "按当前选项无差异"; return; }
                 summary.Text = $"{changes.Count} 处差异";
                 minus.Text = $"− 删除 {diff.Sum(c => c.Old.Count)} 字"; plus.Text = $"+ 新增 {diff.Sum(c => c.New.Count)} 字";
@@ -216,7 +230,7 @@ partial class Box
         }
         left.TextChanged += (_, _) => Recalculate(); right.TextChanged += (_, _) => Recalculate();
         fold.Click += (_, _) => Recalculate(); spaces.Click += (_, _) => Recalculate();
-        Recalculate();
+        Recalculate(false);
     }
 }
 

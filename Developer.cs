@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using QRCoder;
@@ -51,42 +52,90 @@ partial class Box
     }
     void Developer(int id, string[]? files)
     {
-        if (id == 19 && files == null) { DropBox(19); return; }
-        var input = Area(152);
+        if (id == 19) HistoryHeader(id, () => ShowToolLog(id, ShowHashResult));
+        if (id == 19 && files == null)
+        {
+            FileStart(19);
+            return;
+        }
+        var (left, right) = ToolPanes(id switch { 19 => "源文件", 20 => "二维码内容", 18 => "匹配条件", _ => "输入" },
+            id switch { 19 => "校验结果", 20 => "二维码预览", 18 => "匹配结果", _ => "转换结果" });
+        var input = Area(280);
 
-        var output = Area(225); output.IsReadOnly = true;
-        var pattern = Field("", 390);
+        var output = Area(280); output.IsReadOnly = true;
+        var pattern = Field("", 1);
         var units = Choice("秒 毫秒");
+        void SetTime(DateTimeOffset time, string action, bool save = true)
+        {
+            var unit = (string)units.SelectedItem;
+            input.Text = (unit == "秒" ? time.ToUnixTimeSeconds() : time.ToUnixTimeMilliseconds()).ToString();
+            output.Text = ConvertText(17, input.Text, unit, false);
+            if (save) RememberTool(17, new(DateTimeOffset.Now, action, input.Text, unit, output.Text));
+        }
         if (id == 19)
         {
-            Add(Row(B("重新选择", () => Pick(19)), T($"共 {files!.Length} 个文件"))); output.Height = 360;
+            Place(left, Row(B("重新选择", () => Pick(19)), T($"共 {files!.Length} 个文件")));
+            Place(left, SourceFiles(files, 240));
+            output.Height = 296;
         }
         else
         {
-            if (id == 18) Add(Row(T("表达式"), pattern));
+            if (id == 18)
+            {
+                pattern.Width = double.NaN;
+                Place(left, T("表达式", 13, Palette.Muted));
+                Place(left, pattern, 5);
+                input.Height = 210;
+            }
             if (id == 17)
             {
-                void Now() => input.Text = (units.SelectedIndex == 0 ? DateTimeOffset.Now.ToUnixTimeSeconds() : DateTimeOffset.Now.ToUnixTimeMilliseconds()).ToString();
-                Add(Row(T("时间戳单位"), units, B("当前时间", Now))); Now(); units.SelectionChanged += (_, _) => Now(); input.Height = 55;
+                Place(left, Row(T("时间戳单位"), units, B("当前时间", () => SetTime(DateTimeOffset.Now, "当前时间"))));
+                input.Height = 55;
+                output.Height = 160;
+                input.TextChanged += (_, _) => output.Clear();
+                SetTime(DateTimeOffset.Now, "", false);
+                units.SelectionChanged += (_, _) =>
+                {
+                    if (!long.TryParse(input.Text, out long value)) return;
+                    try
+                    {
+                        SetTime(units.SelectedIndex == 0 ? DateTimeOffset.FromUnixTimeMilliseconds(value)
+                            : DateTimeOffset.FromUnixTimeSeconds(value), "", false);
+                    }
+                    catch (ArgumentOutOfRangeException) { output.Clear(); }
+                };
             }
-            Add(T(id switch { 17 => "输入时间戳或日期时间，如 2026-01-01 12:00:00", 20 => "输入网址或文本", _ => "输入" }));
-            Add(input, 5);
+            if (id != 16) Place(left, HelpText(id switch { 17 => "时间戳或日期时间，如 2026-01-01 12:00:00", 20 => "输入网址或文本", _ => "待匹配文本" }));
+            Place(left, input, id == 16 ? 14 : 5);
 
         }
         if (id == 20)
         {
             var image = new Image { Height = 250 }; byte[]? data = null;
-            input.TextChanged += (_, _) => { image.Source = null; data = null; };
-            Add(Row(B("生成二维码", () =>
+            var empty = T("生成后在这里预览", 14, Palette.Muted);
+            empty.HorizontalAlignment = HorizontalAlignment.Center;
+            input.TextChanged += (_, _) => { empty.Visibility = Visibility.Visible; image.Source = null; data = null; };
+            void Generate(bool save)
             {
-                try { if (input.Text == "") throw new Exception("请输入内容"); data = PngByteQRCodeHelper.GetQRCode(input.Text, QRCodeGenerator.ECCLevel.M, 12); image.Source = Picture(data); }
+                try
+                {
+                    if (input.Text == "") throw new Exception("请输入内容");
+                    data = PngByteQRCodeHelper.GetQRCode(input.Text, QRCodeGenerator.ECCLevel.M, 12);
+                    image.Source = Picture(data); empty.Visibility = Visibility.Collapsed;
+                    if (save) RememberTool(20, new(DateTimeOffset.Now, "生成二维码", input.Text));
+                }
                 catch (Exception e) { Note(e.Message); }
-            }, "Primary"), B("保存 PNG", () =>
+            }
+            HistoryHeader(id, () => ShowToolLog(id, entry => { input.Text = entry.Input; Generate(false); }));
+            Place(left, Row(B("生成二维码", () => Generate(true), "Primary")));
+            Place(right, new Grid { Height = 316, Children = { image, empty } });
+            Place(right, Row(B("保存 PNG", () =>
             {
                 if (data == null) { Note("请先生成二维码"); return; }
                 var dialog = new SaveFileDialog { Filter = "PNG|*.png", FileName = "QRCode.png" };
                 try { if (dialog.ShowDialog() == true) File.WriteAllBytes(dialog.FileName, data); } catch (Exception e) { Note(e.Message); }
-            }))); Add(image); return;
+            })));
+            return;
         }
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
         string[] names = id switch { 15 => ["格式化", "压缩"], 16 => ["编码", "解码"], 17 => ["转日期时间", "转时间戳"], 18 => ["测试匹配", "忽略大小写"], 19 => ["SHA-256", "SHA-512", "MD5"], _ => ["对比文本"] };
@@ -107,18 +156,86 @@ partial class Box
                             results.AppendLine(file).AppendLine(await HashFile(file, item)).AppendLine();
                         }
                         output.Text = results.ToString();
+                        RememberTool(19, new(DateTimeOffset.Now, item, $"{files.Length} 个文件 · {Path.GetFileName(files[0])}", Result: output.Text));
                     }
-                    else output.Text = await Task.Run(() => ConvertText(id, s, arg, item != names[0]));
+                    else
+                    {
+                        var result = id == 17 ? ConvertText(id, s, arg, item != names[0])
+                            : await Task.Run(() => ConvertText(id, s, arg, item != names[0]));
+                        output.Text = result;
+                        if (id is 16 or 17 or 18) RememberTool(id, new(DateTimeOffset.Now, item, s, arg, result));
+                    }
                 }
                 catch (Exception e) { output.Text = e.Message; }
                 finally { actions.IsEnabled = true; }
             }, item == names[0] ? "Primary" : "Default");
             btn.Margin = new(0, 0, 10, 0); actions.Children.Add(btn);
         }
-        actions.Children.Add(B("复制结果", () => { try { Clipboard.SetText(output.Text); } catch (Exception ex) { Note(ex.Message); } }));
-        Add(actions); Add(output);
+        var tools = Row(B("复制结果", () => { try { Clipboard.SetText(output.Text); } catch (Exception ex) { Note(ex.Message); } }));
+        if (id is 16 or 17 or 18)
+        {
+            HistoryHeader(id, () => ShowToolLog(id, entry =>
+            {
+                if (id == 17) units.SelectedItem = entry.Extra;
+                if (id == 18) pattern.Text = entry.Extra;
+                input.Text = entry.Input;
+                output.Text = entry.Result;
+            }));
+        }
+        Place(left, actions);
+        Place(right, output);
+        Place(right, tools);
+        if (id is 16 or 18)
+            TrackSize(input, () =>
+            {
+                output.Height = Math.Clamp(ActualHeight - 315, 270, 1000);
+                input.Height = output.Height - (id == 18 ? 100 : 0);
+            });
+        if (id == 17)
+        {
+            Add(T("快捷换算", 15, bold: true), 22);
+            var quick = new UniformGrid { Columns = 5 };
+            void Shortcut(string title, Func<DateTime, DateTime> date)
+            {
+                var button = B(title, () => SetTime(date(DateTime.Today), title), pad: 4);
+                button.Margin = new(3);
+                button.FontSize = 13;
+                button.FontWeight = FontWeights.SemiBold;
+                button.HorizontalContentAlignment = HorizontalAlignment.Center;
+                quick.Children.Add(button);
+            }
+            Shortcut("昨天零点", d => d.AddDays(-1));
+            Shortcut("今天零点", d => d);
+            Shortcut("明天零点", d => d.AddDays(1));
+            Shortcut("本周一零点", d => d.AddDays(-((int)d.DayOfWeek + 6) % 7));
+            Shortcut("本月初零点", d => d.AddDays(1 - d.Day));
+            Add(quick);
+            quick.Margin = new(-3, 7, -3, 0);
+        }
+    }
+    void ShowHashResult(ToolSnapshot entry)
+    {
+        var panel = new DockPanel();
+        var dialog = PickerWindow($"历史校验值 · {entry.Action}", 700, 535, panel);
+        var text = Area(220);
+        text.Height = double.NaN;
+        text.Text = entry.Result;
+        text.IsReadOnly = true;
+        var query = Field("", 290);
+        var match = T("", 13, Palette.Muted);
+        var lines = entry.Result.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        query.TextChanged += (_, _) =>
+        {
+            var hash = query.Text.Trim();
+            int i = Array.FindIndex(lines, s => s.Equals(hash, StringComparison.OrdinalIgnoreCase));
+            match.Text = hash == "" ? "" : i >= 1 && i % 2 == 1 ? "匹配 · " + Path.GetFileName(lines[i - 1]) : "不匹配";
+            match.ToolTip = match.Text;
+        };
+        var copy = B("复制结果", () => { try { Clipboard.SetText(entry.Result); } catch (Exception e) { Note(e.Message); } });
+        var bottom = new StackPanel { Children = { Row(T("待校验值"), query, copy), match }, Margin = new(0, 10, 0, 0) };
+        DockPanel.SetDock(bottom, Dock.Bottom);
+        panel.Children.Add(bottom);
+        panel.Children.Add(text);
+        dialog.ShowDialog();
     }
 }
-
-
-

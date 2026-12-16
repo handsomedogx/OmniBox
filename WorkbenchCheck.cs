@@ -137,8 +137,23 @@ partial class Box
             Shot("drop");
             Tap(FindControls<Button>(page).Single(b => Equals(b.Tag, 4)));
             Check(screen == 14 && FindControls<ComboBox>(page).Any(), "拖放后选择图片压缩");
-            await Task.Delay(150);
+            await Task.Delay(350);
+            Check(FindControls<Image>(page).Any(i => i.Height == 172 && i.Source != null), "图片工具源文件预览");
             Shot("compression");
+            Tool(22, [sample, Path.Combine(output, "empty.png")]);
+            UpdateLayout();
+            var keepName = FindControls<CheckBox>(page).Single(c => Equals(c.Content, "保留原文件名"));
+            var names = FindControls<ListBox>(page).Single();
+            Check(names.Items.Count == 2 && names.Items[0].ToString()!.EndsWith("→     001.png") &&
+                  names.Items[1].ToString()!.EndsWith("→     002.png"), "默认按序号重命名");
+            keepName.IsChecked = true;
+            Check(names.Items[0].ToString()!.EndsWith("image001.png"), "保留原文件名");
+            keepName.IsChecked = false;
+            Check(names.Items[0].ToString()!.EndsWith("→     001.png"), "取消保留原文件名");
+            var rule = new RenameRule("test_", "", "", "", "8", "2", false, true);
+            RememberTool(22, new(DateTimeOffset.Now, "重命名规则", "test_08", System.Text.Json.JsonSerializer.Serialize(rule)));
+            InPicker(() => Tap(Named(page, "历史记录")), dialog => Tap(Named(dialog, "回填")));
+            Check(names.Items[0].ToString()!.EndsWith("test_08.png") && File.Exists(sample), "仅回填重命名规则");
             Tool(12, null);
             await Task.Delay(130);
             Shot("volume");
@@ -199,6 +214,108 @@ partial class Box
             Tap(header.Back);
             await Task.Delay(150);
             Shot("restored-compare");
+            Check(ReadLog(21).Items.Any(x => x.Input == "old" && x.Extra == "new"), "对比历史");
+            Tool(17, null);
+            UpdateLayout();
+            Tap(Named(page, "今天零点"));
+            var stamp = FindControls<TextBox>(page).First(t => !t.IsReadOnly);
+            string midnight = new DateTimeOffset(DateTime.Today).ToUnixTimeSeconds().ToString();
+            Check(stamp.Text == midnight, "今日时间戳");
+            FindControls<ComboBox>(page).Single().SelectedIndex = 1;
+            Check(stamp.Text == midnight + "000", "切换毫秒");
+            Shot("timestamp");
+            InPicker(() => Tap(Named(page, "历史记录")), dialog =>
+            {
+                Shot("tool-history", (FrameworkElement)dialog.Content);
+                Tap(Named(dialog, "回填"));
+            });
+            Check(stamp.Text == midnight, "回填时间戳");
+            InPicker(() => Tap(Named(page, "历史记录")), dialog => Tap(Named(dialog, "删除")));
+            Check(ReadLog(17).Items.Count == 0, "删除历史");
+            foreach (var id in new[] { 16, 18 })
+            {
+                Tool(id, null);
+                UpdateLayout();
+                var inputs = FindControls<TextBox>(page).Where(t => !t.IsReadOnly).ToArray();
+                if (id == 18) inputs[0].Text = "[a-z]+";
+                inputs[^1].Text = "abc";
+                Tap(Named(page, id == 16 ? "编码" : "测试匹配"));
+                await Task.Delay(250);
+                var saved = ReadLog(id).Items.Single();
+                Check(saved.Input == "abc" && (id == 16 ? saved.Result == "YWJj" : saved.Extra == "[a-z]+"), "转换历史");
+            }
+            Tool(15, null);
+            UpdateLayout();
+            jsonDraft = "{\"check\":1}";
+            Tap(Named(page, "格式化"));
+            Check(ReadLog(15).Items.First().Input == "{\"check\":1}", "JSON 历史");
+            Tool(20, null);
+            UpdateLayout();
+            var qrText = FindControls<TextBox>(page).Single();
+            qrText.Text = "OmniBox 二维码";
+            Tap(Named(page, "生成二维码"));
+            qrText.Clear();
+            InPicker(() => Tap(Named(page, "历史记录")), dialog => Tap(Named(dialog, "回填")));
+            Check(qrText.Text == "OmniBox 二维码" && FindControls<Image>(page).Any(i => i.Height == 250 && i.Source != null), "二维码回填");
+            Tool(19, [sample]);
+            UpdateLayout();
+            Tap(Named(page, "SHA-256"));
+            await Task.Delay(250);
+            var digest = await HashFile(sample, "SHA-256");
+            Check(ReadLog(19).Items.Single().Result.Contains(digest), "哈希记录");
+            Tool(19, null);
+            UpdateLayout();
+            InPicker(() => Tap(Named(page, "历史记录")), dialog =>
+                InPicker(() => Tap(Named(dialog, "查看")), details =>
+                {
+                    FindControls<TextBox>(details).Single(t => !t.IsReadOnly).Text = digest.ToLowerInvariant();
+                    Check(FindControls<TextBlock>(details).Any(t => t.Text == "匹配 · image.png"), "哈希匹配");
+                }));
+            Tool(CurrencyTool, null);
+            UpdateLayout();
+            var manualRate = FindControls<CheckBox>(page).Single();
+            manualRate.IsChecked = true;
+            manualRate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var money = FindControls<TextBox>(page).Single(t => AutomationProperties.GetHelpText(t) == "输入金额");
+            var rate = FindControls<TextBox>(page).Single(t => AutomationProperties.GetHelpText(t) == "输入汇率");
+            rate.Text = "7.25";
+            money.Text = "12";
+            await Task.Delay(800);
+            Check(ReadLog(CurrencyTool).Items.Single().Result == "87.00", "货币换算历史");
+            money.Clear();
+            InPicker(() => Tap(Named(page, "历史记录")), dialog => Tap(Named(dialog, "回填")));
+            Check(money.Text == "12" && rate.Text == "7.25" && manualRate.IsChecked == true, "回填历史汇率");
+            Width = 850;
+            Height = 580;
+            await Task.Delay(160);
+            File.WriteAllText(Path.Combine(store, "prompts.json"), """[{"Title":"示例标题","Body":"示例正文"}]""");
+            foreach (var id in new[] { 0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23 })
+            {
+                Tool(id, id is 2 or 3 or 4 or 5 or 9 or 12 or 13 or 14 or 19 or 22 ? [sample] : null);
+                UpdateLayout();
+                var columns = page.Children.OfType<Grid>().First(g => g.ColumnDefinitions.Count == 3);
+                var leftPane = (FrameworkElement)columns.Children[0];
+                var rightPane = (FrameworkElement)columns.Children[1];
+                Check(leftPane.ActualWidth > 260 && rightPane.ActualWidth > 260 &&
+                    rightPane.TranslatePoint(new Point(), columns).X > leftPane.ActualWidth, labels[id] + " 双栏宽度");
+                foreach (var pane in new[] { leftPane, rightPane })
+                    foreach (var button in FindControls<Button>(pane).Where(b => b.IsVisible))
+                        Check(button.TranslatePoint(new Point(button.ActualWidth, 0), pane).X <= pane.ActualWidth + 1,
+                            $"{labels[id]} 按钮越界 {button.Content}");
+                if (id == 23) Check(FindControls<TextBox>(rightPane).Single().Text == "示例正文", "提示词正文");
+                if (id is 12 or 18 or 22 or 23) Shot("columns-" + id);
+            }
+            foreach (int id in new[] { 15, 16, 17, 18, 19, 20, 21, 22, CurrencyTool })
+            foreach (bool selected in id is 19 or 22 ? new[] { false, true } : new[] { false })
+            {
+                Tool(id, selected ? [sample] : null);
+                UpdateLayout();
+                var historyButton = FindControls<Button>(page).Single(b => AutomationProperties.GetName(b) == "历史记录");
+                var corner = historyButton.TranslatePoint(new Point(historyButton.ActualWidth, 0), page);
+                Check(Math.Abs(page.ActualWidth - corner.X) <= 1 && Math.Abs(corner.Y) <= 1 &&
+                    historyButton.ActualHeight == 40, labels[id] + " 历史记录应在标题栏最右侧");
+                InPicker(() => Tap(historyButton), dialog => Check(dialog.Title == labels[id] + " · 历史记录", "历史记录窗口"));
+            }
             File.WriteAllText(Path.Combine(output, "check.txt"), "PASS");
         }
         catch (Exception e)

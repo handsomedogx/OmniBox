@@ -61,7 +61,7 @@ partial class Box
         var choice = Path.Combine(store, "speech-engine");
         useQwen = File.Exists(choice) ? File.ReadAllText(choice) == "qwen" : !File.Exists(model) && QwenReady;
     }
-    void SpeechOptions(Action refresh)
+    void SpeechOptions(Action refresh, System.Windows.Controls.StackPanel? source = null, System.Windows.Controls.StackPanel? options = null)
     {
         var engine = Choice("Whisper " + Qwen.Name);
         engine.SelectedIndex = useQwen ? 1 : 0;
@@ -71,11 +71,18 @@ partial class Box
             File.WriteAllText(Path.Combine(store, "speech-engine"), useQwen ? "qwen" : "whisper");
             refresh();
         };
-        Add(Row(T("识别引擎"), engine, T(useQwen ? "TXT  ·  优先使用 NVIDIA 显卡" : "TXT / SRT", 13, Palette.Accent)), 20);
+        var help = HelpText(useQwen ? "TXT  ·  优先使用 NVIDIA 显卡" : "TXT / SRT");
+        if (source == null) Add(Row(T("识别引擎"), engine, help), 20);
+        else { Place(source, engine); Place(source, help); }
+        void Option(FrameworkElement item)
+        {
+            if (options == null) Add(item);
+            else Place(options, item);
+        }
         if (!useQwen) return;
         var state = T(Qwen.HasModel(qwenDir) ? "已找到模型" : "缺少模型", 13, Palette.Accent);
         state.ToolTip = qwenDir;
-        Add(Row(B("选择模型文件夹", () => {
+        Option(Row(B("选择模型文件夹", () => {
             var dialog = new OpenFolderDialog { Title = "选择 Qwen3-ASR-1.7B 模型目录" };
             if (dialog.ShowDialog() != true) return;
             if (!Qwen.HasModel(dialog.FolderName)) { Note("请选取含配置、分词器和两个 safetensors 权重分片的完整模型目录。"); return; }
@@ -83,7 +90,11 @@ partial class Box
             File.WriteAllText(Path.Combine(store, "qwen-model"), qwenDir);
             refresh();
         }), state, T(HasRuntime ? "已找到运行环境" : "缺少运行环境", 13)));
-        if (!QwenReady) Add(Row(B("安装 Qwen 组件", () => InstallQwen(refresh)), T("需先安装 uv，模型约 4.70 GB，另需运行环境。", 12)));
+        if (!QwenReady)
+        {
+            Option(Row(B("安装 Qwen 组件", () => InstallQwen(refresh))));
+            Option(HelpText("需先安装 uv，模型约 4.70 GB，另需运行环境。"));
+        }
     }
 }
 partial class Box

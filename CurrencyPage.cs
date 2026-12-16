@@ -75,20 +75,47 @@ partial class Box
         string Code(ComboBox box) => CurrencyNames[box.SelectedIndex][..3];
         string? converted = null;
         bool swapping = false;
+        ToolSnapshot? pending = null;
+        bool waitingForRate = false;
+        var delay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(650) };
+        void Flush()
+        {
+            delay.Stop();
+            waitingForRate = false;
+            if (pending != null) RememberTool(CurrencyTool, pending);
+            pending = null;
+        }
+        delay.Tick += (_, _) => Flush();
+        amount.Unloaded += (_, _) => Flush();
         var copy = B("复制结果", () =>
         {
             if (converted == null) return;
+            Flush();
             try { Clipboard.SetText(converted); }
             catch (Exception ex) { Note(ex.Message); }
         });
-        var top = new DockPanel();
         var unit = T("", 13, Palette.Muted);
         var target = T("", 13, Palette.Muted);
-        var refresh = B("更新汇率", RefreshRates, "Primary");
-        DockPanel.SetDock(refresh, Dock.Right);
-        top.Children.Add(refresh);
-        top.Children.Add(ToolHeading(CurrencyTool));
-        Add(top, 0);
+        Button refresh = null!;
+        refresh = B("更新汇率", RefreshRates, "Primary");
+        HistoryHeader(CurrencyTool, () =>
+        {
+            Flush();
+            ShowToolLog(CurrencyTool, entry =>
+            {
+                swapping = true;
+                try
+                {
+                    from.SelectedIndex = Array.FindIndex(CurrencyNames, name => name[..3] == entry.Action[..3]);
+                    to.SelectedIndex = Array.FindIndex(CurrencyNames, name => name[..3] == entry.Action[^3..]);
+                    amount.Text = entry.Input;
+                    manual.IsChecked = from.SelectedIndex != to.SelectedIndex;
+                    input.Text = entry.Extra;
+                }
+                finally { swapping = false; }
+                Calculate(false);
+            });
+        }, refresh);
         Add(state, 7);
 
         var form = new StackPanel { Margin = new(4, 6, 4, 6) };
@@ -169,9 +196,10 @@ partial class Box
             manual.IsChecked = false;
             Calculate();
         }
-        void Calculate()
+        void Calculate(bool save = true)
         {
             if (swapping) return;
+            if (save) { delay.Stop(); pending = null; waitingForRate = false; }
             string a = Code(from), b = Code(to);
             manual.IsEnabled = a != b;
             bool custom = manual.IsEnabled && manual.IsChecked == true;
@@ -201,6 +229,7 @@ partial class Box
             if (custom) value = Number(input.Text, out var v) && v > 0 ? v : null;
             if (value == null)
             {
+                waitingForRate = !custom && (save || waitingForRate);
                 caption.Text = custom ? "请输入大于 0 的汇率。" : "暂无参考汇率，可勾选手动汇率。";
                 return;
             }
@@ -209,6 +238,13 @@ partial class Box
                 decimal total = n * value.Value;
                 converted = total.ToString(total is > 0 and < .01m ? "0.00########" : "0.00", CultureInfo.InvariantCulture);
                 result.ToolTip = result.Text = Display(total) + " " + b;
+                if (save || pending != null || waitingForRate)
+                {
+                    waitingForRate = false;
+                    pending = new(DateTimeOffset.Now, $"{a} → {b}", amount.Text,
+                        value.Value.ToString("0.############################", CultureInfo.InvariantCulture), converted);
+                    delay.Start();
+                }
                 copy.IsEnabled = true;
                 copy.Opacity = 1;
                 var dates = new[] { a, b }.Where(quotes.ContainsKey).Select(k => quotes[k].Date.ToString("yyyy-MM-dd")).Distinct();
@@ -219,7 +255,7 @@ partial class Box
         }
         async void RefreshRates()
         {
-            top.IsEnabled = false;
+            refresh.IsEnabled = false;
             state.ToolTip = null;
             state.Text = quotes.Count == 0 ? "正在获取 Frankfurter 参考汇率…" : "正在更新 Frankfurter 汇率，暂用本地缓存…";
             try
@@ -240,7 +276,7 @@ partial class Box
                 state.Text = quotes.Count == 0 ? "汇率获取失败，可输入手动汇率。" : "汇率更新失败，正在使用本地缓存。";
                 state.ToolTip = ex.Message;
             }
-            finally { top.IsEnabled = true; Calculate(); }
+            finally { refresh.IsEnabled = true; Calculate(false); }
         }
         amount.TextChanged += (_, _) => Calculate();
         input.TextChanged += (_, _) => { if (input.IsEnabled) Calculate(); };
@@ -248,7 +284,7 @@ partial class Box
         to.SelectionChanged += (_, _) => ChangePair();
         manual.Click += (_, _) => Calculate();
 
-        Calculate();
-        RefreshRates();
+        Calculate(false);
+        if (!IsCheckRun) RefreshRates();
     }
 }

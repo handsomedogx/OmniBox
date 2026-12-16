@@ -37,7 +37,13 @@ partial class Box
         System.Windows.Automation.AutomationProperties.SetHelpText(search, "搜索标题或正文");
         search.Width = double.NaN;
         var summary = T("", 13, Palette.Muted);
-        var list = new StackPanel();
+        var list = new ListBox();
+        ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
+        list.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        var detail = T("正文", 16, bold: true);
+        var content = Area(340);
+        content.IsReadOnly = true;
+        var actions = Row();
         search.Padding = new(10, 7, 10, 7);
         var bar = new DockPanel();
         var create = B("＋ 新建提示词", () => EditPrompt(null), "Primary");
@@ -46,9 +52,41 @@ partial class Box
         bar.Children.Add(create);
         bar.Children.Add(search);
         System.Windows.Automation.AutomationProperties.SetName(search, "搜索提示词");
-        Add(bar, 22);
-        Add(summary);
-        Add(list, 8);
+        var left = new StackPanel { Children = { bar } };
+        var right = new StackPanel { Children = { detail } };
+        Place(left, summary);
+        Place(left, list, 8);
+        Place(right, content);
+        Place(right, actions);
+        Add(SideBySide(UsagePanel(left), UsagePanel(right), .43), 20);
+        TrackSize(list, () =>
+        {
+            list.Height = Math.Clamp(ActualHeight - 295, 260, 1000);
+            content.Height = list.Height - 8;
+        });
+        list.SelectionChanged += (_, _) =>
+        {
+            actions.Children.Clear();
+            if (list.SelectedItem is not ListBoxItem { Tag: Prompt item })
+            {
+                content.Clear();
+                detail.Text = "正文";
+                return;
+            }
+            detail.Text = item.Title;
+            content.Text = item.Body;
+            content.ScrollToHome();
+            actions.Children.Add(Row(B("复制", () =>
+            {
+                try { Clipboard.SetText(item.Body); summary.Text = "已复制正文 · " + item.Title; }
+                catch (Exception ex) { Note(ex.Message); }
+            }, "Primary"), B("编辑", () => EditPrompt(item)), B("删除", () =>
+            {
+                if (MessageBox.Show(this, $"删除「{item.Title}」？", "提示词管理", MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes &&
+                    Save(items.Where(p => !ReferenceEquals(p, item)).ToList())) Render();
+            }, "Danger")));
+        };
         search.TextChanged += (_, _) => Render();
         shortcut = e =>
         {
@@ -144,37 +182,22 @@ partial class Box
 
         void Render()
         {
-            list.Children.Clear();
+            list.Items.Clear();
             var query = search.Text.Trim();
             foreach (var item in items)
             {
                 if (!item.Title.Contains(query, StringComparison.OrdinalIgnoreCase) &&
                     !item.Body.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-                var card = new DockPanel();
-                var actions = Row(B("复制", () =>
-                {
-                    try { Clipboard.SetText(item.Body); summary.Text = "已复制正文 · " + item.Title; }
-                    catch (Exception ex) { Note(ex.Message); }
-                }, Palette.Tint), B("编辑", () => EditPrompt(item)), B("删除", () =>
-                {
-                    if (MessageBox.Show(this, $"删除「{item.Title}」？", "提示词管理", MessageBoxButton.YesNo,
-                        MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes &&
-                        Save(items.Where(p => !ReferenceEquals(p, item)).ToList())) Render();
-                }, "Danger"));
-                actions.Margin = new(12, 0, 0, 0);
-                DockPanel.SetDock(actions, Dock.Right);
-                card.Children.Add(actions);
                 var text = new StackPanel();
                 text.Children.Add(T(item.Title, 15, bold: true));
                 var preview = T(item.Body.ReplaceLineEndings(" "), 13, Palette.Muted);
                 preview.Margin = new(0, 6, 0, 0);
                 text.Children.Add(preview);
-                card.Children.Add(text);
-                list.Children.Add(new Border { Background = C(Palette.Panel), BorderBrush = C(Palette.Outline), BorderThickness = new(1), CornerRadius = new(10),
-                    Padding = new(16), Margin = new(0, 0, 0, 10), Child = card });
+                list.Items.Add(new ListBoxItem { Tag = item, Content = text, Padding = new(10, 9, 10, 9) });
             }
+            if (list.Items.Count > 0) { list.SelectedIndex = 0; list.ScrollIntoView(list.SelectedItem); }
             summary.Text = items.Count == 0 ? "还没有提示词，点击「新建提示词」添加第一条。" :
-                query.Length == 0 ? $"共 {items.Count} 条" : $"找到 {list.Children.Count} 条，共 {items.Count} 条";
+                query.Length == 0 ? $"共 {items.Count} 条" : $"找到 {list.Items.Count} 条，共 {items.Count} 条";
         }
         Render();
     }

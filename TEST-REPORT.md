@@ -110,3 +110,10 @@ JSON 树行内编辑测试使用模拟剪贴板和控件事件，验证占位行
 - Built the Windows x64 installer and portable package from a clean export of the staged files using the cached .NET 11.0.0 runtime. Verified both SHA-256 files and the portable executable version. The installer was not run.
 - Ran the extracted portable application against isolated fixtures. All 41 audit checks passed, as did the extra conversion checks and the workbench checks for navigation, appearance, editor retention and window corners.
 - All six reliability checks passed, including history conflict and recovery, PDF page ordering, batch GIF warnings, case-only renaming, editor drafts, queue cancellation and timeout, and cancellation of a running FFmpeg process.
+
+
+## 0.6.0 · 2026-12-16
+
+- Built Release with zero warnings or errors. All 41 audit checks, six reliability checks, extra conversions and workbench checks passed against isolated local fixtures.
+- Verified two-column layout at 850 × 580, image preview, prompt selection, and top-right history buttons on all nine supported tools, including file selection states.
+- Checked time shortcuts, saved conversion inputs and results, QR regeneration, historical hash matching, rename rule preview and currency rate restoration.

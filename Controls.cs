@@ -3,17 +3,24 @@ using System.Windows.Controls;
 using Microsoft.Win32;
 partial class Box
 {
-    void Models(Action refresh)
+    void Models(Action refresh, bool split = false)
     {
-        SpeechOptions(refresh);
+        StackPanel? engine = null, options = null;
+        if (split) (engine, options) = ToolPanes("识别引擎", "模型配置", .42);
+        void Option(FrameworkElement child, int gap = 14)
+        {
+            if (options == null) Add(child, gap);
+            else Place(options, child, gap);
+        }
+        SpeechOptions(refresh, engine, options);
         if (useQwen) return;
-        Add(T("Whisper 语音模型", 17, bold: true), 26);
-        Add(T("点击下方选项打开下载页，自行下载后选择本地文件。中文请使用多语言版。", 13, Palette.Muted));
+        Option(T("Whisper 语音模型", 17, bold: true), split ? 14 : 26);
+        Option(HelpText("点击下方选项打开下载页，自行下载后选择本地文件。中文请使用多语言版。"));
         foreach (var (key, size, hint) in new[] { ("tiny", "77.7 MB", "轻量试用"), ("base", "148 MB", "日常短录音"), ("small", "488 MB", "推荐用于中文访谈"), ("medium", "1.53 GB", "复杂录音，耗时较长") })
         {
-            Add(B($"ggml-{key}.bin      ·      {size}      ·      {hint}      ↗", () => Open($"https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-{key}.bin")), 7);
+            Option(B($"ggml-{key}.bin      ·      {size}      ·      {hint}      ↗", () => Open($"https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-{key}.bin")), 7);
         }
-        Add(Row(B("选择本地模型", () =>
+        Option(Row(B("选择本地模型", () =>
         {
             var d = new OpenFileDialog { Filter = "Whisper GGML|ggml-*.bin" };
             if (d.ShowDialog() != true) return;
@@ -29,7 +36,7 @@ partial class Box
         if (file == null) { Note("默认保存到各自的源文件目录。完成任务后可在这里打开最近的输出目录。"); return; }
         Open(Path.GetDirectoryName(file)!);
     }
-    void Folder(string[]? files = null)
+    void Folder(string[]? files = null, StackPanel? host = null)
     {
         var path = T("", 13, Palette.Muted);
         void Refresh()
@@ -45,11 +52,20 @@ partial class Box
         }
         resumeView += Refresh;
         Refresh();
-        Add(Row(T("输出位置", 15, bold: true), B("源文件目录", () => SetFolder("")), B("自定义文件夹", () =>
+        var actions = Row(B("源文件目录", () => SetFolder("")), B("自定义文件夹", () =>
         {
             var d = new OpenFolderDialog();
             if (d.ShowDialog() == true) SetFolder(d.FolderName);
-        }), B("打开目录", () => OpenOutput(files?.FirstOrDefault()))), 20); Add(path, 7);
+        }), B("打开目录", () => OpenOutput(files?.FirstOrDefault())));
+        var heading = T("输出位置", 15, bold: true);
+        if (host == null) { Add(Row(heading, actions), 20); Add(path, 7); }
+        else
+        {
+            foreach (Button button in actions.Children) button.Padding = new(8, 8, 8, 8);
+            Place(host, heading, 20);
+            Place(host, actions, 9);
+            Place(host, path, 7);
+        }
     }
     static ComboBox Choice(string s) => new() { ItemsSource = s.Split(' '), SelectedIndex = 0, MinWidth = 120 };
     static double Seconds(string input)

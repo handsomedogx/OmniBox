@@ -104,12 +104,72 @@ partial class Box : Window
         InstallHistoryStatus(foot);
         SetupPerformance(foot);
         InstallHeader(root);
-        scroll.Content = page; page.Margin = new(30, 26, 30, 24); root.Children.Add(scroll);
-        EnableNavigation(); AllowDrop = true;
-        PreviewDragOver += (_, e) => { e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; };
-        PreviewDrop += (_, e) => { HandleDrop(e.Data, e.GetPosition(page).X); e.Handled = true; };
+        scroll.Content = page; page.Margin = new(30, 26, 30, 24); root.Children.Add(FileDropArea());
+        EnableNavigation();
         Closing += OnClosingRequested;
         Update(); Home(0);
+    }
+    Grid FileDropArea()
+    {
+        var icon = Glyph("\uE896", 19);
+        var hint = T("松开以导入文件", 16, bold: true);
+        icon.SetResourceReference(TextBlock.ForegroundProperty, "OnPrimary");
+        hint.SetResourceReference(TextBlock.ForegroundProperty, "OnPrimary");
+        var badge = new Border
+        {
+            Child = Row(icon, hint), CornerRadius = new(22), Padding = new(20, 11, 20, 11),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new(0, 0, 0, 22)
+        };
+        badge.SetResourceReference(Border.BackgroundProperty, "Primary");
+        var tint = new Border { CornerRadius = new(13), Opacity = .08 };
+        tint.SetResourceReference(Border.BackgroundProperty, "Accent");
+        var overlay = new Border
+        {
+            IsHitTestVisible = false, Opacity = 0, Margin = new(7), CornerRadius = new(16),
+            BorderThickness = new(3), Child = new Grid { Children = { tint, badge } }
+        };
+        overlay.SetResourceReference(Border.BorderBrushProperty, "Accent");
+
+        bool active = false;
+        void Highlight(bool show)
+        {
+            if (active == show) return;
+            active = show;
+            double target = show ? 1 : 0;
+            double start = overlay.Opacity;
+            overlay.Opacity = target;
+            overlay.BeginAnimation(OpacityProperty, SystemParameters.ClientAreaAnimation
+                ? new System.Windows.Media.Animation.DoubleAnimation(start, target, TimeSpan.FromMilliseconds(140))
+                    { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop }
+                : null);
+        }
+
+        AllowDrop = true;
+        int generation = 0;
+        void DragFile(object sender, DragEventArgs e)
+        {
+            generation++;
+            bool accept = e.Data.GetDataPresent(DataFormats.FileDrop) && (e.AllowedEffects & DragDropEffects.Copy) != 0;
+            Highlight(accept);
+            e.Effects = accept ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+        PreviewDragEnter += DragFile;
+        PreviewDragOver += DragFile;
+        PreviewDragLeave += (_, _) =>
+        {
+            // Crossing child controls also raises DragLeave followed by DragEnter.
+            int pending = generation;
+            Dispatcher.InvokeAsync(() => { if (pending == generation) Highlight(false); }, DispatcherPriority.Input);
+        };
+        PreviewDrop += (_, e) =>
+        {
+            Highlight(false);
+            HandleDrop(e.Data, e.GetPosition(page).X);
+            e.Handled = true;
+        };
+        return new Grid { Children = { scroll, overlay } };
     }
     void HandleDrop(IDataObject data, double x)
     {

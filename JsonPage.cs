@@ -339,11 +339,21 @@ partial class Box
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
         }
-        void Transform(string action) => Replace(JsonTransform(action, edit.Text, Spaces()));
+        void Transform(string action)
+        {
+            var source = edit.Text;
+            Replace(JsonTransform(action, source, Spaces()));
+            RememberTool(15, new(DateTimeOffset.Now, action, source));
+        }
         ButtonOn(bar, "格式化", () => Transform("格式化"), "Primary"); ButtonOn(bar, "压缩", () => Transform("压缩"));
 
         ButtonOn(bar, "打开", () => { var d = new OpenFileDialog { Filter = "JSON 或文本|*.json;*.txt|所有文件|*.*" }; if (d.ShowDialog() == true) OpenFile(d.FileName); });
         ButtonOn(bar, "保存", SaveFile);
+        HistoryHeader(15, () => WithCommittedTree(() => ShowToolLog(15, entry =>
+        {
+            if (entry.Input != edit.Text && (!Unsaved() || ConfirmDiscard("回填会替换当前未保存的 JSON，继续吗？")))
+                Replace(entry.Input);
+        })));
         ButtonOn(bar, "复制", () => Clipboard.SetText(edit.Text)); ButtonOn(bar, "清空", () => Replace(""));
         ButtonOn(bar, "全展开", () => Toggle(true)); ButtonOn(bar, "全折叠", () => Toggle(false));
         bar.Children.Add(indent); bar.Children.Add(font);

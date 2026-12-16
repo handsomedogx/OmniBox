@@ -284,7 +284,7 @@ partial class Box
             state.ToolTip = state.Text = data.Files == 0 ? "未找到 JSONL 日志，请检查数据目录。" :
                 $"更新于 {updated:HH:mm:ss}    ·    " +
                 (rows.Count == 0 ? "此时段暂无用量" : $"{rows.Count:N0} 次请求") + $"    ·    本地 {start:MM/dd HH:mm} – {end.AddTicks(-1):MM/dd HH:mm}";
-            var cards = new UniformGrid { Columns = 3, Margin = new(-5, 0, -5, 0) };
+            var cards = new UniformGrid { Columns = 2, Margin = new(-5, 0, -5, 0) };
             void Metric(string title, string value, string sub, string color, string icon)
             {
                 var number = T(value, 23, bold: true);
@@ -301,7 +301,6 @@ partial class Box
             Metric("输出 Tokens", Compact(sum.Output), $"{sum.Output:N0} Tokens", UsageColors[2], "\uE74B");
             Metric("请求数", $"{rows.Count:N0}", "非零用量事件", Palette.Accent, "\uE9D2");
             Metric("估算费用", Price(rows), matched < rows.Count ? $"已计价 {matched:N0} / {rows.Count:N0} 次" : "参考价格，非实际账单", UsageColors[3], "\uE8C7");
-            body.Children.Add(cards);
             if (rows.Count > 0)
                 pricePanel.Children.Add(ModelPrices(rows, prices, settings, inspectedModel,
                     e => inspectedModel = (e.Provider, e.Model), rule =>
@@ -346,44 +345,26 @@ partial class Box
             var chart = UsageChart(bins, Label, Interval, matched == 0 ? null : costs);
             var trend = UsagePanel(new StackPanel { Children = {
                 T("使用趋势    ·    " + granularity, 15, bold:true), chart } });
-            trend.Margin = new(0, 6, 0, 12);
-            body.Children.Add(trend);
+            var overview = SideBySide(cards, trend, .45);
+            overview.Margin = new(0, 6, 0, 12);
+            body.Children.Add(overview);
             UsageDetails(body, rows, sum, Price);
         }
     }
 
-    string quotaPercent = "61", quotaExpense = "11.06";
+    string quotaPercent = "61";
 
     Border QuotaEstimator(out Action<double?> setCurrentCost)
     {
         var panel = new StackPanel();
         var percent = Field(quotaPercent, 104);
-        var expense = Field(quotaExpense, 122);
+        var expense = Field("", 122);
         var full = T("—", 22, UsageColors[0], true);
         var remaining = T("—", 14, UsageColors[2], true);
         var note = T("", 12, Palette.Muted);
-        var header = new DockPanel();
-        double? currentCost = null;
-        var use = B("带入筛选费用", () =>
-        {
-            if (currentCost is double value)
-                expense.Text = value.ToString("0.00########", CultureInfo.InvariantCulture);
-        }, Palette.Tint);
-        use.Padding = new(10, 5, 10, 5);
-        ToolTipService.SetShowOnDisabled(use, true);
         setCurrentCost = value =>
-        {
-            currentCost = value;
-            use.IsEnabled = value.HasValue;
-            use.Opacity = use.IsEnabled ? 1 : .5;
-            use.ToolTip = value.HasValue ? $"复制当前筛选范围的估算费用 ${value:0.00}，请确认与额度周期一致"
-                : "当前筛选需有用量且所有请求均已计价";
-        };
-        setCurrentCost(null);
-        DockPanel.SetDock(use, Dock.Right);
-        header.Children.Add(use);
-        header.Children.Add(Row(Glyph("\uE8C7", 15, UsageColors[3]), T("额度预估器", 15, bold: true)));
-        panel.Children.Add(header);
+            expense.Text = value?.ToString("0.00########", CultureInfo.InvariantCulture) ?? "";
+        panel.Children.Add(Row(Glyph("\uE8C7", 15, UsageColors[3]), T("额度预估器", 15, bold: true)));
         var inputs = new UniformGrid { Columns = 3, Margin = new(0, 10, 0, 8) };
         void Column(string label, FrameworkElement field)
         {
@@ -400,7 +381,6 @@ partial class Box
         void Calculate()
         {
             quotaPercent = percent.Text;
-            quotaExpense = expense.Text;
             full.ToolTip = full.Text = "—";
             remaining.Text = "";
             note.Foreground = C(Palette.Amber);
@@ -417,7 +397,7 @@ partial class Box
             }
             if (!Number(amount, out var cost))
             {
-                note.Text = "请输入非负的美元金额，例如 11.06。";
+                note.Text = amount.Length == 0 ? "筛选范围内的请求全部计价后会自动填入费用，也可手动输入。" : "请输入非负的美元金额。";
                 return;
             }
             try
