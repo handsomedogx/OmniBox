@@ -19,13 +19,12 @@ partial class Box
     UsagePeriod codexPeriod;
     string? codexProvider;
     DateTime customStart = DateTime.Today, customFinish = DateTime.Today.AddMinutes(1439);
-    const string Muted = "#A2AEC6";
-    static readonly string[] UsageColors = ["#80AFFF", "#B99AFF", "#60DABE", "#FFBC72"];
+    static readonly string[] UsageColors = [Palette.Accent, Palette.Purple, Palette.Teal, Palette.Amber];
 
     static Border UsagePanel(UIElement child) => new()
     {
-        Child = child, Padding = new(15, 12, 15, 12), Background = C("#191D28"),
-        BorderBrush = C("#2B3344"), BorderThickness = new(1), CornerRadius = new(12)
+        Child = child, Padding = new(15, 12, 15, 12), Background = C(Palette.Panel),
+        BorderBrush = C(Palette.Outline), BorderThickness = new(1), CornerRadius = new(12)
     };
 
     static string Compact(long n) => n switch
@@ -60,28 +59,28 @@ partial class Box
         DateTime updated = default;
         var period = Choice("今天 昨天 近1小时 近6小时 近24小时 近7天 近30天 全部 自定义");
         period.SelectedIndex = (int)codexPeriod;
-        var source = new ComboBox { Width = 180, Foreground = Brushes.White, Background = C("#252936") };
+        var source = new ComboBox { Width = 180 };
         var fromDate = new DatePicker { SelectedDate = customStart.Date, Width = 142 };
         var toDate = new DatePicker { SelectedDate = customFinish.Date, Width = 142 };
         var fromTime = Field(customStart.ToString("HH:mm"), 70);
         var toTime = Field(customFinish.ToString("HH:mm"), 70);
         fromTime.ToolTip = toTime.ToolTip = "本地时间 HH:mm，包含起止分钟";
-        var path = T("", 13, "#CCD8F6");
-        var state = T("", 12, Muted);
+        var path = T("", 13, Palette.Secondary);
+        var state = T("", 12, Palette.Muted);
         var body = new StackPanel();
         var estimator = QuotaEstimator(out var setCurrentCost);
-        var quality = T("", 12, Muted);
+        var quality = T("", 12, Palette.Muted);
         quality.TextWrapping = TextWrapping.Wrap;
         var pricePanel = new StackPanel();
         (string Provider, string Model)? inspectedModel = null;
         var prices = new CodexPrices();
         Task? checking = null;
-        var priceState = T("正在检查模型价格…", 12, Muted);
+        var priceState = T("正在检查模型价格…", 12, Palette.Muted);
         var filters = new DockPanel();
         var bar = new DockPanel();
         var location = new DockPanel();
         var reset = B("恢复默认", () => ChangeRoot(null));
-        var refresh = B("刷新", Scan, "#4C65CB");
+        var refresh = B("刷新", Scan, "Primary");
         var select = B("选择目录", () =>
         {
             var dialog = new OpenFolderDialog { Title = "选择 Codex 数据目录或 sessions 文件夹" };
@@ -90,7 +89,7 @@ partial class Box
         });
         DockPanel.SetDock(refresh, Dock.Right);
         bar.Children.Add(refresh);
-        bar.Children.Add(Row(Glyph("\uE9D9", 22, UsageColors[0]), T("Codex 用量", 23, bold: true)));
+        bar.Children.Add(ToolHeading(24));
         Add(bar, 0);
         DockPanel.SetDock(reset, Dock.Right);
         location.Children.Add(reset);
@@ -99,19 +98,19 @@ partial class Box
         location.Children.Add(select);
         reset.Visibility = settings.Folder == null ? Visibility.Collapsed : Visibility.Visible;
         location.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center,
-            Children = { T("本地数据目录", 11, Muted), path } });
+            Children = { T("本地数据目录", 11, Palette.Muted), path } });
 
 
         var clear = B("重置筛选", () =>
         {
             period.SelectedIndex = (int)UsagePeriod.Today;
             source.SelectedIndex = 0;
-        }, "#282B36", 9);
+        }, "Default", 9);
         DockPanel.SetDock(clear, Dock.Right);
         filters.Children.Add(clear);
-        filters.Children.Add(Row(T("来源", 13, Muted), source, T("时间", 13, Muted), period));
+        filters.Children.Add(Row(T("来源", 13, Palette.Muted), source, T("时间", 13, Palette.Muted), period));
         Add(filters, 10);
-        var range = Row(T("从", 13, Muted), fromDate, fromTime, T("至", 13, Muted), toDate, toTime);
+        var range = Row(T("从", 13, Palette.Muted), fromDate, fromTime, T("至", 13, Palette.Muted), toDate, toTime);
         range.Visibility = codexPeriod == UsagePeriod.Custom ? Visibility.Visible : Visibility.Collapsed;
         Add(range, 8);
         Add(state, 10);
@@ -123,8 +122,7 @@ partial class Box
         Add(pricePanel, 10);
         Add(priceState, 4);
         var fields = Enumerable.Range(0, 3).Select(i => Field(settings.Rates?[i].ToString() ?? "", 75)).ToArray();
-        var pricing = new Expander { Header = "未匹配模型的备用单价  ·  美元 / 百万 Tokens",
-            Foreground = Brushes.White };
+        var pricing = new Expander { Header = "未匹配模型的备用单价  ·  美元 / 百万 Tokens" };
         pricing.Content = Row(T("非缓存输入", 12), fields[0], T("缓存", 12), fields[1], T("输出", 12), fields[2],
             B("保存", () =>
             {
@@ -139,7 +137,7 @@ partial class Box
                 }
                 Save(settings with { Rates = rates });
                 Render();
-            }, "#465ABB"));
+            }, "Primary"));
         Add(pricing);
         period.SelectionChanged += (_, _) =>
         {
@@ -293,15 +291,15 @@ partial class Box
                 number.Margin = new(0, 6, 0, 2);
                 number.ToolTip = value;
                 var card = UsagePanel(new StackPanel { Children = {
-                    Row(Glyph(icon, 14, color), T(title, 12, "#CCD6ED")), number, T(sub, 12, Muted) } });
+                    Row(Glyph(icon, 14, color), T(title, 12, Palette.Secondary)), number, T(sub, 12, Palette.Muted) } });
                 card.Margin = new(5);
                 cards.Children.Add(card);
             }
-            Metric("合计 Tokens", Compact(sum.Total), $"{sum.Total:N0} Tokens", "#91A7FF", "\uE9D9");
+            Metric("合计 Tokens", Compact(sum.Total), $"{sum.Total:N0} Tokens", Palette.Accent, "\uE9D9");
             Metric("输入 Tokens", Compact(sum.Input), $"{sum.Input:N0} Tokens", UsageColors[0], "\uE74A");
             Metric("缓存输入", Compact(sum.Cached), $"占输入 {sum.Cached / (double)Math.Max(1,sum.Input):P1}", UsageColors[1], "\uE950");
             Metric("输出 Tokens", Compact(sum.Output), $"{sum.Output:N0} Tokens", UsageColors[2], "\uE74B");
-            Metric("请求数", $"{rows.Count:N0}", "非零用量事件", "#A9C3F9", "\uE9D2");
+            Metric("请求数", $"{rows.Count:N0}", "非零用量事件", Palette.Accent, "\uE9D2");
             Metric("估算费用", Price(rows), matched < rows.Count ? $"已计价 {matched:N0} / {rows.Count:N0} 次" : "参考价格，非实际账单", UsageColors[3], "\uE8C7");
             body.Children.Add(cards);
             if (rows.Count > 0)
@@ -363,14 +361,14 @@ partial class Box
         var expense = Field(quotaExpense, 122);
         var full = T("—", 22, UsageColors[0], true);
         var remaining = T("—", 14, UsageColors[2], true);
-        var note = T("", 12, Muted);
+        var note = T("", 12, Palette.Muted);
         var header = new DockPanel();
         double? currentCost = null;
         var use = B("带入筛选费用", () =>
         {
             if (currentCost is double value)
                 expense.Text = value.ToString("0.00########", CultureInfo.InvariantCulture);
-        }, "#293859");
+        }, Palette.Tint);
         use.Padding = new(10, 5, 10, 5);
         ToolTipService.SetShowOnDisabled(use, true);
         setCurrentCost = value =>
@@ -391,7 +389,7 @@ partial class Box
         {
             field.Margin = new(0, 5, 0, 0);
             field.HorizontalAlignment = HorizontalAlignment.Left;
-            inputs.Children.Add(new StackPanel { Children = { T(label, 12, Muted), field } });
+            inputs.Children.Add(new StackPanel { Children = { T(label, 12, Palette.Muted), field } });
         }
         Column("已用额度（%）", percent);
         Column("已用估算费用（美元）", expense);
@@ -405,7 +403,7 @@ partial class Box
             quotaExpense = expense.Text;
             full.ToolTip = full.Text = "—";
             remaining.Text = "";
-            note.Foreground = C("#FFB58A");
+            note.Foreground = C(Palette.Amber);
             string p = percent.Text.Trim().Replace('％', '%');
             string amount = expense.Text.Trim().Replace('＄', '$');
             if (p.EndsWith('%')) p = p[..^1].Trim();
@@ -428,7 +426,7 @@ partial class Box
                 full.ToolTip = full.Text = $"${total:N2}";
                 remaining.Text = $"剩余 {100 - used:0.####}%  ≈  ${total - cost:N2}";
                 note.Text = "按当前消耗比例推算，请使用同一额度周期的数据。";
-                note.Foreground = C(Muted);
+                note.Foreground = C(Palette.Muted);
             }
             catch (ArithmeticException) { note.Text = "输入超出可计算范围。"; }
         }
@@ -445,12 +443,12 @@ partial class Box
         {
             Owner = this, Title = "自定义单价", Width = 436, SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
-            Background = Background, FontFamily = FontFamily, Content = panel
+            Background = C(Palette.Paper), FontFamily = FontFamily, Content = panel
         };
         var name = T($"{entry.Provider}  ·  {entry.Model}", 16, bold: true);
         name.ToolTip = name.Text;
         panel.Children.Add(name);
-        panel.Children.Add(T("美元 / 百万 Tokens，所有输入长度使用相同单价。", 12, Muted));
+        panel.Children.Add(T("美元 / 百万 Tokens，所有输入长度使用相同单价。", 12, Palette.Muted));
         string[] labels = ["非缓存输入", "缓存读取", "输出"];
         var inputs = new TextBox[3];
         for (int i = 0; i < inputs.Length; i++)
@@ -462,7 +460,7 @@ partial class Box
             row.Margin = new(0, 12, 0, 0);
             panel.Children.Add(row);
         }
-        var error = T("", 12, "#FFAA99");
+        var error = T("", 12, Palette.Negative);
         error.Height = 30;
         panel.Children.Add(error);
         double[] result = new double[3];
@@ -477,7 +475,7 @@ partial class Box
                 return;
             }
             dialog.DialogResult = true;
-        }, "#4C65CB");
+        }, "Primary");
         save.IsDefault = true;
         var back = B("取消", () => dialog.DialogResult = false);
         back.IsCancel = true;
@@ -494,14 +492,14 @@ partial class Box
             .OrderByDescending(e => e.Time).ToArray();
         var panel = new StackPanel();
         var header = new DockPanel();
-        var units = T("美元 / 百万 Tokens", 12, Muted);
+        var units = T("美元 / 百万 Tokens", 12, Palette.Muted);
         DockPanel.SetDock(units, Dock.Right);
         header.Children.Add(units);
         var picker = new ComboBox
         {
             ItemsSource = latest.Select(e => $"{e.Provider}  ·  {e.Model}").ToArray(),
             SelectedIndex = Math.Max(0, Array.FindIndex(latest, e => (e.Provider, e.Model) == selected)),
-            Width = 265, Foreground = Brushes.White, Background = C("#252936")
+            Width = 265
         };
         picker.ToolTip = "默认显示筛选范围内最近使用的模型，切换只影响单价展示";
         var tag = T("", 12, UsageColors[0]);
@@ -539,7 +537,7 @@ partial class Box
                 if (next == Billing.Custom) Edit();
                 else apply(new(entry.Provider, entry.Model, next, rule?.Rates));
             };
-            var options = Row(T("计费模式", 13, Muted), modes);
+            var options = Row(T("计费模式", 13, Palette.Muted), modes);
             if (mode == Billing.Custom)
             {
                 var edit = B("编辑单价", Edit);
@@ -552,14 +550,14 @@ partial class Box
                 Billing.Standard => "始终按基础档计价，不加收长上下文费用",
                 Billing.Custom => "仅用于此来源和模型",
                 _ => "按单次输入量匹配价格档位"
-            }, 12, Muted);
+            }, 12, Palette.Muted);
             hint.Margin = new(12, 0, 0, 0);
             options.Children.Add(hint);
             options.Margin = new(0, 0, 0, 5);
             rates.Children.Add(options);
             if (active == null)
             {
-                rates.Children.Add(T("暂无匹配价格，可选择自定义单价或在页底设置备用单价。", 12, Muted));
+                rates.Children.Add(T("暂无匹配价格，可选择自定义单价或在页底设置备用单价。", 12, Palette.Muted));
                 return;
             }
             bool manual = tiers.Count == 0;
@@ -573,7 +571,7 @@ partial class Box
                 for (int i = 0; i < cells.Length; i++)
                 {
                     var cell = T(cells[i], highlight ? 14 : 12, highlight ?
-                        (i == 0 ? "#E5EBFF" : UsageColors[i - 1]) : Muted, highlight);
+                        (i == 0 ? Palette.Text : UsageColors[i - 1]) : Palette.Muted, highlight);
                     cell.TextAlignment = i == 0 ? TextAlignment.Left : TextAlignment.Right;
                     cell.ToolTip = cells[i];
                     Grid.SetColumn(cell, i);
@@ -649,15 +647,15 @@ partial class Box
             for (int i = 0; i <= 4; i++)
             {
                 double y = top + height * (1 - i / 4d);
-                At(new Border { Background = C("#2C3446"), Height = 1, Width = width }, left, y);
-                At(T(max < 4 ? $"{max*i/4:0.##}" : Compact((long)Math.Round(max*i/4)), 11, Muted), 0, y - 8);
-                if (cost != null) At(T("$" + (dollars * i / 4).ToString(dollars < .04 ? "0.0000" : "0.00"), 11, Muted), left + width + 7, y - 8);
+                At(new Border { Background = C(Palette.Outline), Height = 1, Width = width }, left, y);
+                At(T(max < 4 ? $"{max*i/4:0.##}" : Compact((long)Math.Round(max*i/4)), 11, Palette.Muted), 0, y - 8);
+                if (cost != null) At(T("$" + (dollars * i / 4).ToString(dollars < .04 ? "0.0000" : "0.00"), 11, Palette.Muted), left + width + 7, y - 8);
             }
             int intervals = Math.Min(bins.Length - 1, Math.Max(1, (int)(width / 88)));
             for (int j = 0; j <= intervals; j++)
             {
                 int i = (int)Math.Round(j * (bins.Length - 1d) / Math.Max(1, intervals));
-                var text = T(label(i), 11, Muted);
+                var text = T(label(i), 11, Palette.Muted);
                 text.TextAlignment = TextAlignment.Center;
                 text.Width = 88;
                 At(text, Math.Min(X(i) - 44, plot.ActualWidth - 88), height + top + 6);
@@ -691,7 +689,7 @@ partial class Box
             var right = T(value, 12);
             DockPanel.SetDock(right, Dock.Right);
             panel.Children.Add(right);
-            var title = T(name, 12, Muted);
+            var title = T(name, 12, Palette.Muted);
             title.ToolTip = name;
             panel.Children.Add(title);
             host.Children.Add(panel);
@@ -701,14 +699,14 @@ partial class Box
             long total = SumUsage(group).Total;
             double share = total / (double)sum.Total;
             Pair(sources, group.Key, $"{share:P1}");
-            var track = new Grid { Height = 5, Margin = new(0, 6, 0, 4), Background = C("#313849") };
+            var track = new Grid { Height = 5, Margin = new(0, 6, 0, 4), Background = C(Palette.Subtle) };
             track.ColumnDefinitions.Add(new() { Width = new(share, GridUnitType.Star) });
             track.ColumnDefinitions.Add(new() { Width = new(1-share, GridUnitType.Star) });
             track.Children.Add(new Border { Background = C(UsageColors[0]) });
             sources.Children.Add(track);
-            sources.Children.Add(T($"{Compact(total)} Tokens    ·    {group.Count():N0} 次请求    ·    {price(group)}", 11, Muted));
+            sources.Children.Add(T($"{Compact(total)} Tokens    ·    {group.Count():N0} 次请求    ·    {price(group)}", 11, Palette.Muted));
         }
-        if (rows.Count == 0) sources.Children.Add(T("暂无用量", 12, Muted));
+        if (rows.Count == 0) sources.Children.Add(T("暂无用量", 12, Palette.Muted));
         var sourceCard = UsagePanel(sources);
         sourceCard.Margin = new(0, 0, 0, 12);
         body.Children.Add(sourceCard);
@@ -721,7 +719,7 @@ partial class Box
             table.RowDefinitions.Add(new() { Height = new(34) });
             for (int i = 0; i < cells.Length; i++)
             {
-                var cell = T(cells[i], 12, row == 0 ? Muted : "#DAE4FA");
+                var cell = T(cells[i], 12, row == 0 ? Palette.Muted : Palette.Text);
                 cell.ToolTip = cells[i];
                 cell.TextAlignment = i < 2 ? TextAlignment.Left : TextAlignment.Right;
                 cell.Margin = new(0, 0, 4, 0);

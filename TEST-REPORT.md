@@ -104,3 +104,9 @@ JSON 树行内编辑测试使用模拟剪贴板和控件事件，验证占位行
 - Verified the currency page through the sidebar and the All Tools card. Tested automatic exchange rates, cached results offline, manual rates, reverse conversion, same-currency amounts and invalid inputs.
 - Verified all five currency shortcuts with 123.45 as the unchanged input amount. Confirmed no keyboard shortcuts were assigned.
 - Built Release with no warnings or errors. The packaged Windows x64 application passed --extras using the local .NET 11.0.0 runtime.
+
+## 0.5.0 · 2026-12-16
+
+- Built the Windows x64 installer and portable package from a clean export of the staged files using the cached .NET 11.0.0 runtime. Verified both SHA-256 files and the portable executable version. The installer was not run.
+- Ran the extracted portable application against isolated fixtures. All 41 audit checks passed, as did the extra conversion checks and the workbench checks for navigation, appearance, editor retention and window corners.
+- All six reliability checks passed, including history conflict and recovery, PDF page ordering, batch GIF warnings, case-only renaming, editor drafts, queue cancellation and timeout, and cancellation of a running FFmpeg process.

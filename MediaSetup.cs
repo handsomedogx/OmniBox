@@ -16,17 +16,17 @@ partial class Box
     void MediaPrompt()
     {
         var panel = new StackPanel();
-        var hint = T("媒体工具需要 FFmpeg 和 FFprobe。仅在点击后从 Gyan 下载约 114 MB，不上传文件。", 13, "#C8D2EF");
+        var hint = T("媒体工具需要 FFmpeg 和 FFprobe。仅在点击后从 Gyan 下载约 114 MB，不上传文件。", 13, Palette.Secondary);
         hint.TextWrapping = TextWrapping.Wrap;
         var buttons = Row(); buttons.Margin = new(0, 9, 0, 0);
-        var download = B("下载媒体组件", () => { }, "#5268D9");
+        var download = B("下载媒体组件", () => { }, "Primary");
         var manual = B("手动下载", () => Open("https://www.gyan.dev/ffmpeg/builds/"));
         var cancel = B("取消", () => setup?.Cancel());
         buttons.Children.Add(download); manual.Margin = new(8, 0, 0, 0); buttons.Children.Add(manual); cancel.Margin = new(8, 0, 0, 0); buttons.Children.Add(cancel);
-        var help = T("手动配置时，将 ffmpeg.exe 和 ffprobe.exe 放在 OmniBox.exe 旁，重新打开程序。", 12, "#A8B3CE");
+        var help = T("手动配置时，将 ffmpeg.exe 和 ffprobe.exe 放在 OmniBox.exe 旁，重新打开程序。", 12, Palette.Muted);
         help.Margin = new(0, 8, 0, 0); help.TextWrapping = TextWrapping.Wrap;
         panel.Children.Add(hint); panel.Children.Add(buttons); panel.Children.Add(help);
-        Add(new Border { Background = C("#20283D"), Padding = new(15), Child = panel, CornerRadius = new(10) });
+        Add(new Border { Background = C(Palette.Tint), Padding = new(15), Child = panel, CornerRadius = new(10) });
         void UpdateSetup()
         {
             bool ready = MediaAvailable();

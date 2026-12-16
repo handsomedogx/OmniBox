@@ -124,19 +124,22 @@ partial class Box
         var layout = new Grid();
         layout.ColumnDefinitions.Add(new() { Width = new(1.8, GridUnitType.Star) }); layout.ColumnDefinitions.Add(new());
         var image = new Image { Stretch = Stretch.Uniform };
-        var dims = T("", 14, "#B8C7FF", true); dims.HorizontalAlignment = HorizontalAlignment.Center;
+        var dims = T("", 14, Palette.Accent, true); dims.HorizontalAlignment = HorizontalAlignment.Center;
         var panel = new DockPanel();
         var heading = T("裁剪预览", 14, bold: true); DockPanel.SetDock(heading, Dock.Top); panel.Children.Add(heading);
         DockPanel.SetDock(dims, Dock.Bottom); panel.Children.Add(dims); image.Margin = new(0, 12, 0, 10); panel.Children.Add(image);
-        var preview = new Border { Background = C("#191C26"), Child = panel, Padding = new(14), CornerRadius = new(10), Margin = new(10, 0, 0, 0) };
+        var preview = new Border { Background = C(Palette.Panel), Child = panel, Padding = new(14), CornerRadius = new(10), Margin = new(10, 0, 0, 0) };
         Grid.SetColumn(preview, 1); layout.Children.Add(new Border { Child = surface, CornerRadius = new(10), Background = C("#090B11") }); layout.Children.Add(preview);
-        var info = T("", 12, "#AEBAD4"); Button draw = null!, move = null!; draw = B("重新框选", () => { surface.DrawMode = true; UpdateMode(); });
+        var info = T("", 12, Palette.Muted); Button draw = null!, move = null!; draw = B("重新框选", () => { surface.DrawMode = true; UpdateMode(); });
         move = B("移动选区", () => { surface.DrawMode = false; UpdateMode(); });
         var reset = B("恢复全图", surface.ResetRegion);
 
         void UpdateMode()
         {
-            draw.Background = C(surface.DrawMode ? "#485FBA" : "#282B36"); move.Background = C(!surface.DrawMode ? "#485FBA" : "#282B36");
+            draw.Background = C(surface.DrawMode ? Palette.Tint : Palette.Paper);
+            move.Background = C(!surface.DrawMode ? Palette.Tint : Palette.Paper);
+            draw.BorderBrush = C(surface.DrawMode ? Palette.Focus : Palette.Outline);
+            move.BorderBrush = C(!surface.DrawMode ? Palette.Focus : Palette.Outline);
             info.Text = surface.DrawMode ? "拖动绘制新选区，边框和角点可调整大小" : "拖动内部移动，拖边或角缩放，方向键微调";
         }
         surface.Changed = () =>

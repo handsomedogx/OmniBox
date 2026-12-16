@@ -93,6 +93,7 @@ partial class Box
             if (c.Old.Count > 0) s.Append("− ").AppendLine(a[c.Old.Start..c.Old.End]);
             if (c.New.Count > 0) s.Append("+ ").AppendLine(b[c.New.Start..c.New.End]);
         }
-        return s.ToString().TrimEnd('\r', '\n');
+        // Remove only the separator we appended, preserving any changed line breaks.
+        return s.ToString(0, s.Length - Environment.NewLine.Length);
     }
 }

@@ -39,13 +39,32 @@ partial class Box
 {
     void SetupPerformance(DockPanel foot)
     {
-        var text = T("CPU —    内存 —    GPU —", 12, "#AAB4C8"); text.HorizontalAlignment = HorizontalAlignment.Right;
-        text.Margin = new(20, 0, 20, 0); foot.Children.Add(text);
+        var text = T("", 12, Palette.Muted);
+        text.TextAlignment = TextAlignment.Right;
+        text.Margin = new(16, 0, 16, 0);
+        foot.Children.Add(text);
+        string cpu = "CPU —", gpu = "GPU —";
+        void Fit()
+        {
+            text.Text = text.ActualWidth switch {
+                >= 390 => cpu + "    " + gpu,
+                >= 145 => cpu.Split("    ")[0] + "    " + gpu.Split("    ")[0],
+                >= 65 => cpu.Split("    ")[0],
+                _ => ""
+            };
+        }
+        text.SizeChanged += (_, _) => Fit();
         var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) }; bool busy = false;
         async void Sample()
         {
             if (busy) return; busy = true;
-            try { var cpu = SystemMetrics.Read(); var gpu = await SystemMetrics.Gpu(); text.Text = cpu + "    " + gpu.text; text.ToolTip = "CPU、内存和显卡均为整机占用\n" + gpu.tip; }
+            try {
+                cpu = SystemMetrics.Read();
+                var sample = await SystemMetrics.Gpu();
+                gpu = sample.text;
+                Fit();
+                text.ToolTip = $"{cpu}\n{gpu}\nCPU、内存和显卡均为整机占用\n{sample.tip}";
+            }
             finally { busy = false; }
         }
         clock.Tick += (_, _) => Sample(); Loaded += (_, _) => { Sample(); clock.Start(); }; Closed += (_, _) => clock.Stop();

@@ -12,6 +12,8 @@ static class Qwen
 
     public static async Task Run(Job job, string wav, string dst)
     {
+        var cancel = Engine.StopToken;
+        cancel.ThrowIfCancellationRequested();
         if (job.Ext != "txt") throw new Exception("Qwen 目前仅支持 TXT，请使用 Whisper 导出字幕。");
         if (!HasModel(job.Model) || !File.Exists(job.QwenPython)) throw new Exception("请在设置中检查 Qwen 模型和运行环境。");
         var start = new ProcessStartInfo(job.QwenPython) {
@@ -21,6 +23,7 @@ static class Qwen
         foreach (var arg in new[] { "-I", "-X", "utf8", Path.Combine(AppContext.BaseDirectory, "qwen_worker.py"), job.Model, wav, job.Lang, dst })
             start.ArgumentList.Add(arg);
         using var p = Process.Start(start)!;
+        using var registration = Engine.StopProcessOnCancel(p, cancel);
         var errors = p.StandardError.ReadToEndAsync();
         async Task ReadProgress()
         {
@@ -38,6 +41,7 @@ static class Qwen
         await p.WaitForExitAsync();
         await output;
         var message = (await errors).Trim();
+        cancel.ThrowIfCancellationRequested();
         if (p.ExitCode == 0) return;
         if (message.Contains("out of memory", StringComparison.OrdinalIgnoreCase)) throw new Exception("Qwen 内存或显存不足，请关闭其他占用资源的程序再试。");
         throw new Exception("Qwen 转写失败 · " + (message.Length == 0 ? $"进程退出码 {p.ExitCode}" : message.Split('\n')[^1]));
@@ -67,9 +71,9 @@ partial class Box
             File.WriteAllText(Path.Combine(store, "speech-engine"), useQwen ? "qwen" : "whisper");
             refresh();
         };
-        Add(Row(T("识别引擎"), engine, T(useQwen ? "TXT  ·  优先使用 NVIDIA 显卡" : "TXT / SRT", 13, "#ABBFFF")), 20);
+        Add(Row(T("识别引擎"), engine, T(useQwen ? "TXT  ·  优先使用 NVIDIA 显卡" : "TXT / SRT", 13, Palette.Accent)), 20);
         if (!useQwen) return;
-        var state = T(Qwen.HasModel(qwenDir) ? "已找到模型" : "缺少模型", 13, "#ABBFFF");
+        var state = T(Qwen.HasModel(qwenDir) ? "已找到模型" : "缺少模型", 13, Palette.Accent);
         state.ToolTip = qwenDir;
         Add(Row(B("选择模型文件夹", () => {
             var dialog = new OpenFolderDialog { Title = "选择 Qwen3-ASR-1.7B 模型目录" };
@@ -84,23 +88,25 @@ partial class Box
 }
 partial class Box
 {
-    bool installingQwen;
+    CancellationTokenSource? qwenInstall;
     async void InstallQwen(Action refresh)
     {
-        if (installingQwen) { Note("Qwen 组件正在安装。"); return; }
+        if (qwenInstall != null) { Note("Qwen 组件正在安装。"); return; }
         var uv = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "bin", "uv.exe");
         if (!File.Exists(uv)) uv = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Where(Path.IsPathFullyQualified).Select(d => Path.Combine(d, "uv.exe")).FirstOrDefault(File.Exists);
         if (uv == null) { Note("请先安装 uv，然后重新打开 OmniBox。可在终端运行 winget install astral-sh.uv"); return; }
         var runtimeOnly = Qwen.HasModel(qwenDir);
         if (MessageBox.Show((runtimeOnly ? "复用已选模型。" : "从 ModelScope 下载约 4.70 GB 模型。") + "将通过 uv 安装独立 Python 环境及 PyTorch CUDA 等依赖。建议预留 20 GB 空间。继续吗？", "安装 Qwen 组件", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         var token = timer;
-        installingQwen = true;
+        using var install = qwenInstall = new CancellationTokenSource();
         try {
             var start = new ProcessStartInfo(uv) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
             foreach (var arg in new[] { "run", "--no-project", "--python", "3.12", "python", "-I", "qwen_install.py" }) start.ArgumentList.Add(arg);
             if (runtimeOnly) start.ArgumentList.Add("--runtime-only");
             using var p = Process.Start(start)!;
+            using var registration = Engine.StopProcessOnCancel(p, install.Token);
             await p.WaitForExitAsync();
+            install.Token.ThrowIfCancellationRequested();
             if (p.ExitCode != 0) throw new Exception($"安装失败，退出码 {p.ExitCode}。请检查网络与磁盘空间，或在程序目录运行 uv run --no-project --python 3.12 qwen_install.py 查看详情。");
             if (!runtimeOnly) {
                 qwenDir = Path.Combine(store, "ai", Qwen.Name);
@@ -108,8 +114,9 @@ partial class Box
             }
             if (token == timer) refresh();
             Note("Qwen 组件安装完成。");
-        } catch (Exception e) { Note(e.Message); }
-        finally { installingQwen = false; }
+        } catch (OperationCanceledException) when (install.IsCancellationRequested) { }
+        catch (Exception e) { Note(e.Message); }
+        finally { qwenInstall = null; }
     }
 }
 

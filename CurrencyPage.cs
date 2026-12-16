@@ -3,7 +3,6 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Media;
 
 partial class Box
 {
@@ -48,11 +47,14 @@ partial class Box
         amount.FontSize = 22;
         amount.Width = double.NaN;
         amount.VerticalContentAlignment = VerticalAlignment.Center;
-        var result = T("—", 26, "#70E1C0", true);
-        var caption = T("", 13, "#C7D2EB");
-        var state = T("", 12, Muted);
+        var result = T("—", 26, Palette.Positive, true);
+        var caption = T("", 13, Palette.Secondary);
+        var state = T("", 12, Palette.Muted);
         var input = Field("", 135);
-        var manual = new CheckBox { Content = "手动汇率", Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center };
+        var manual = new CheckBox { Content = "手动汇率", VerticalAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetHelpText(amount, "输入金额");
+        System.Windows.Automation.AutomationProperties.SetHelpText(input, "输入汇率");
+        manual.SetResourceReference(StyleProperty, "Switch");
         (string From, string To, string Title)[] shortcuts =
         [
             ("CNY", "USD", "人民币 → 美元"),
@@ -65,7 +67,7 @@ partial class Box
         ComboBox Currency(int index) => new()
         {
             ItemsSource = CurrencyNames, SelectedIndex = index, IsTextSearchEnabled = true,
-            Background = C("#252936"), Foreground = Brushes.White, MaxDropDownHeight = 340,
+            MaxDropDownHeight = 340,
             HorizontalContentAlignment = HorizontalAlignment.Left
         };
         var from = Currency(0);
@@ -80,12 +82,12 @@ partial class Box
             catch (Exception ex) { Note(ex.Message); }
         });
         var top = new DockPanel();
-        var unit = T("", 13, Muted);
-        var target = T("", 13, Muted);
-        var refresh = B("更新汇率", RefreshRates, "#4C65CB");
+        var unit = T("", 13, Palette.Muted);
+        var target = T("", 13, Palette.Muted);
+        var refresh = B("更新汇率", RefreshRates, "Primary");
         DockPanel.SetDock(refresh, Dock.Right);
         top.Children.Add(refresh);
-        top.Children.Add(Row(Glyph(icons[CurrencyTool], 22, colors[CurrencyTool]), T("货币转换", 24, bold: true)));
+        top.Children.Add(ToolHeading(CurrencyTool));
         Add(top, 0);
         Add(state, 7);
 
@@ -98,13 +100,13 @@ partial class Box
         {
             box.Margin = new(0, 7, 0, 10);
             value.Height = 47;
-            var side = new StackPanel { Children = { T(title, 12, Muted), box, value } };
+            var side = new StackPanel { Children = { T(title, 12, Palette.Muted), box, value } };
             Grid.SetColumn(side, column);
             pair.Children.Add(side);
         }
         Side(0, "原始金额", from, amount);
         Side(2, "换算结果", to, result);
-        var swap = B("⇄", Swap, "#2C3651", 8);
+        var swap = B("⇄", Swap, Palette.Tint, 8);
         swap.FontSize = 21;
         swap.Padding = new(0);
         swap.Width = swap.Height = 39;
@@ -127,7 +129,7 @@ partial class Box
         Add(T("快捷换算", 15, bold: true), 22);
         foreach (var pairChoice in shortcuts)
         {
-            var button = B(T(pairChoice.Title, 13, bold: true), () =>
+            var button = B(pairChoice.Title, () =>
             {
                 if (Code(from) == pairChoice.From && Code(to) == pairChoice.To) return;
                 swapping = true;
@@ -137,12 +139,14 @@ partial class Box
                 ChangePair();
             }, pad: 4);
             button.Margin = new(3);
+            button.FontSize = 13;
+            button.FontWeight = FontWeights.SemiBold;
             button.HorizontalContentAlignment = HorizontalAlignment.Center;
             quick.Children.Add(button);
         }
         Add(quick);
         quick.Margin = new(-3, 7, -3, 0);
-        Add(T("切换方向时保留金额并恢复参考汇率。参考汇率不含手续费或银行点差。", 12, Muted));
+        Add(T("切换方向时保留金额并恢复参考汇率。参考汇率不含手续费或银行点差。", 12, Palette.Muted));
 
         decimal? Rate(string code) => code == "USD" ? 1 : quotes.GetValueOrDefault(code)?.Rate;
         decimal? Cross(string a, string b) => a == b ? 1 : Rate(b) / Rate(a);
@@ -179,8 +183,9 @@ partial class Box
             {
                 var button = (Button)quick.Children[i];
                 bool active = shortcuts[i].From == a && shortcuts[i].To == b;
-                button.Background = C(active ? "#293D69" : "#191D28");
-                button.BorderBrush = C(active ? "#668BF0" : "#2B3344");
+                button.Background = C(active ? Palette.Tint : Palette.Panel);
+                button.BorderBrush = C(active ? Palette.Focus : Palette.Outline);
+                button.Foreground = C(active ? Palette.Accent : Palette.Secondary);
             }
 
             copy.IsEnabled = false;

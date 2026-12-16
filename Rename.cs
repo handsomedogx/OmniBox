@@ -17,7 +17,10 @@ partial class Box
             if (string.IsNullOrWhiteSpace(stem) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.EndsWith(' ') || name.EndsWith('.') || name.Length > 255 || Regex.IsMatch(name, @"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)", RegexOptions.IgnoreCase))
                 throw new IOException("无效文件名  " + name);
             var dest = Path.Combine(Path.GetDirectoryName(file)!, name);
-            if (!used.Add(dest) || dest != file && Path.Exists(dest)) throw new IOException("名称冲突  " + dest);
+            // A case-only rename resolves to the source itself on standard Windows volumes.
+            // File.Move still refuses to replace a distinct entry on case-sensitive volumes.
+            if (!used.Add(dest) || !StringComparer.OrdinalIgnoreCase.Equals(dest, file) && Path.Exists(dest))
+                throw new IOException("名称冲突  " + dest);
             return dest;
         }).ToArray();
     }
@@ -39,7 +42,7 @@ partial class Box
         Add(Row(B("重新选择", () => Pick(22)), T($"{files.Length} 个文件   ·   在原目录修改，保留扩展名")));
         Add(Row(T("前缀"), pre, T("后缀"), post)); Add(Row(T("查找"), find, T("替换"), replace));
         Add(Row(index, T("起始"), first, T("位数"), digits));
-        var msg = T("", 13, "#FFBA96"); Add(msg);
+        var msg = T("", 13, Palette.Amber); Add(msg);
         var preview = new ListBox { Height = 245 }; Add(preview);
         string[] Plan()
         {
@@ -69,6 +72,6 @@ partial class Box
                 ApplyRename(files, dst); Note($"已重命名 {count} 个文件"); Tool(22, dst);
             }
             catch (Exception e) { Note(e.Message); }
-        }, "#5268D9"));
+        }, "Primary"));
     }
 }

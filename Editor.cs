@@ -14,13 +14,35 @@ partial class Box
         var t = TimeSpan.FromSeconds(Math.Round(value, 3));
         return $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}.{t.Milliseconds:000}";
     }
+
+    static async Task<(int LongCount, double Longest, int Unknown)> GifLengths(
+        Job[] jobs, double firstDuration, Func<string, Task<(double duration, bool audio)>> probe)
+    {
+        int count = 0, unknown = 0;
+        double longest = 0;
+        for (int i = 0; i < jobs.Length; i++)
+        {
+            var job = jobs[i];
+            // End == 0 means this file's own end, even when the preview was very short.
+            if (job.End > 0 && job.End - job.Start <= 30) continue;
+            double duration;
+            try { duration = i == 0 ? firstDuration : (await probe(job.File)).duration; }
+            catch (Exception e) when (e is not OperationCanceledException) { unknown++; continue; }
+            if (!double.IsFinite(duration) || duration <= 0) { unknown++; continue; }
+            double seconds = (job.End == 0 ? duration : Math.Min(job.End, duration)) - job.Start;
+            if (seconds <= 30) continue;
+            count++;
+            longest = Math.Max(longest, seconds);
+        }
+        return (count, longest, unknown);
+    }
     async Task Edit(int id, string[] files)
     {
         var src = files[0];
         var header = new DockPanel();
         var pick = B("更换文件", () => Pick(id)); DockPanel.SetDock(pick, Dock.Right); header.Children.Add(pick);
-        var title = T(labels[id], 21, bold: true); title.Margin = new(0, 0, 16, 0); header.Children.Add(title);
-        var name = T((files.Length > 1 ? $"{files.Length} 项 · 预览首项  " : "") + Path.GetFileName(src), 13, "#ADB8D1"); name.ToolTip = string.Join("\n", files); header.Children.Add(name); Add(header, 0);
+        var title = ToolHeading(id); title.Margin = new(0, 0, 16, 0); header.Children.Add(title);
+        var name = T((files.Length > 1 ? $"{files.Length} 项 · 预览首项  " : "") + Path.GetFileName(src), 13, Palette.Muted); name.ToolTip = string.Join("\n", files); header.Children.Add(name); Add(header, 0);
         var token = timer;
         var data = await Engine.Probe(src);
         if (timer != token) return;
@@ -30,12 +52,12 @@ partial class Box
         double a = 0, b = gif ? Math.Min(total, 5) : total, pos = 0, span = total, left = 0;
         bool playing = false, preview = false, editing = false, failed = false;
         var layout = new Grid(); layout.ColumnDefinitions.Add(new()); layout.ColumnDefinitions.Add(new() { Width = new(238) });
-        var stage = new Grid { Background = C("#07080B"), ClipToBounds = true };
+        var stage = new Grid { Background = C(audio ? Palette.Panel : "#101420"), ClipToBounds = true };
         var media = player = new MediaElement { LoadedBehavior = MediaState.Manual, ScrubbingEnabled = true, Stretch = Stretch.Uniform };
         stage.Children.Add(media);
-        var fallback = T(audio ? "♫  音频预览" : "", 17, "#B7C4E8"); fallback.HorizontalAlignment = HorizontalAlignment.Center;
+        var fallback = T(audio ? "♫  音频预览" : "", 17, audio ? Palette.Accent : "OnPrimary"); fallback.HorizontalAlignment = HorizontalAlignment.Center;
         stage.Children.Add(fallback);
-        layout.Children.Add(new Border { Background = C("#07080B"), Child = stage, CornerRadius = new(10), Padding = new(5) });
+        layout.Children.Add(new Border { Background = stage.Background, Child = stage, CornerRadius = new(10), Padding = new(5) });
         var panel = new StackPanel { Margin = new(16, 0, 0, 0) }; Grid.SetColumn(panel, 1); layout.Children.Add(panel);
         void Side(FrameworkElement el, int top = 9) { el.Margin = new(0, top, 0, 0); panel.Children.Add(el); }
         var mode = Choice("保留区间 删除区间");
@@ -44,9 +66,9 @@ partial class Box
         if (gif) Side(Row(T("宽"), width, T("帧率"), fps), 0);
         else Side(Row(mode, fmt), 0);
         var start = Field(Clock(a), 124); var end = Field(Clock(b), 124);
-        var summary = T("", 13, "#95AEFF"); var result = T("", 13, "#9AA6BD");
-        var track = new Canvas { Height = 56, Background = C("#202532"), ClipToBounds = true };
-        var selected = new Rectangle { Height = 36 }; var head = new Rectangle { Width = 2, Height = 56, Fill = Brushes.White };
+        var summary = T("", 13, Palette.Accent); var result = T("", 13, Palette.Muted);
+        var track = new Canvas { Height = 56, Background = C(Palette.Subtle), ClipToBounds = true };
+        var selected = new Rectangle { Height = 36 }; var head = new Rectangle { Width = 2, Height = 56, Fill = C(Palette.Text) };
         var l = new Border { Width = 12, Height = 44, CornerRadius = new(4), Cursor = Cursors.SizeWE };
         var r = new Border { Width = 12, Height = 44, CornerRadius = new(4), Cursor = Cursors.SizeWE };
         for (int i = 0; i <= 40; i++)
@@ -57,14 +79,14 @@ partial class Box
         foreach (var el in new FrameworkElement[] { selected, l, r, head }) track.Children.Add(el);
         Canvas.SetTop(selected, 10); Canvas.SetTop(l, 6); Canvas.SetTop(r, 6);
 
-        var ruler = new Canvas { Height = 17 }; var stamps = Enumerable.Range(0, 5).Select(_ => T("", 11, "#A8B5CF")).ToArray(); foreach (var stamp in stamps) { stamp.FontFamily = new("Consolas"); ruler.Children.Add(stamp); }
-        var times = T("", 13, "#CFDCFF"); times.FontFamily = new("Consolas");
+        var ruler = new Canvas { Height = 17 }; var stamps = Enumerable.Range(0, 5).Select(_ => T("", 11, Palette.Muted)).ToArray(); foreach (var stamp in stamps) { stamp.FontFamily = new("Consolas"); ruler.Children.Add(stamp); }
+        var times = T("", 13, Palette.Secondary); times.FontFamily = new("Consolas");
         var zoom = T("1×", 12);
         Button play = null!;
         List<(double a, double b)> ranges = [(a, b)];
         int active = 0;
 
-        var picker = new ComboBox { Width = 266, Background = C("#252936"), Foreground = Brushes.White };
+        var picker = new ComboBox { Width = 266 };
         bool refreshing = false;
         List<(double a, double b)> playback = [];
         int segment = 0;
@@ -96,14 +118,14 @@ partial class Box
             if (playback.Count == 0) { Note("删除后没有剩余内容"); return; }
             Seek(playback[0].a); Play(true, true);
         }
-        play = B("播放", () => Play(!playing), "#5268D9");
-        Side(T("起点    I", 12, "#ABB6CF"), 14);
-        Side(Row(start, B("设为起点", () => Mark(true), "#282B36", 9)), 4);
-        Side(T("终点    O", 12, "#ABB6CF"));
-        Side(Row(end, B("设为终点", () => Mark(false), "#282B36", 9)), 4);
+        play = B("播放", () => Play(!playing), "Primary");
+        Side(T("起点    I", 12, Palette.Muted), 14);
+        Side(Row(start, B("设为起点", () => Mark(true), "Default", 9)), 4);
+        Side(T("终点    O", 12, Palette.Muted));
+        Side(Row(end, B("设为终点", () => Mark(false), "Default", 9)), 4);
         Side(summary, 15); Side(result, 5);
-        Side(Row(B("预览选区", () => { if (Valid()) { playback = [(a, b)]; segment = 0; Seek(a); Play(true, true); } }, "#37436E"), B("全部重置", () => { ranges = [(0, total)]; active = 0; RefreshPicker(); a = 0; b = total; left = 0; span = total; Sync(); Seek(0); })), 14);
-        var dest = T("", 12, "#A6B1CC");
+        Side(Row(B("预览选区", () => { if (Valid()) { playback = [(a, b)]; segment = 0; Seek(a); Play(true, true); } }, Palette.Tint), B("全部重置", () => { ranges = [(0, total)]; active = 0; RefreshPicker(); a = 0; b = total; left = 0; span = total; Sync(); Seek(0); })), 14);
+        var dest = T("", 12, Palette.Muted);
         void Destination() { dest.Text = dir == "" ? "源文件目录" : dir; dest.ToolTip = dir == "" ? Path.GetDirectoryName(src) : dir; }
         Destination();
         Side(Row(B("输出位置", () =>
@@ -116,11 +138,11 @@ partial class Box
         if (!gif)
         {
             picker.SelectionChanged += (_, _) => { if (!refreshing && picker.SelectedIndex >= 0) { SelectRange(picker.SelectedIndex); track.Focusable = true; track.Focus(); } };
-            Add(Row(picker, B("＋ 添加区间", NewRange, "#364475", 9), B("移除", () =>
+            Add(Row(picker, B("＋ 添加区间", NewRange, Palette.Tint, 9), B("移除", () =>
             {
                 if (ranges.Count == 1) { Note("至少保留一个区间"); return; }
                 ranges.RemoveAt(active); SelectRange(Math.Min(active, ranges.Count - 1));
-            }, "#282B36", 9), B("预览成片", PreviewOutput, "#282B36", 9)), 7);
+            }, "Default", 9), B("预览成片", PreviewOutput, "Default", 9)), 7);
         }
         Add(ruler, 8); Add(track, 3);
         var bar = new DockPanel();
@@ -128,24 +150,51 @@ partial class Box
         DockPanel.SetDock(zoomBar, Dock.Right); bar.Children.Add(zoomBar);
         bar.Children.Add(Row(play, B("−1 秒", () => Seek(pos - 1)), B("+1 秒", () => Seek(pos + 1)), times)); Add(bar, 9);
         var bottom = new DockPanel();
-        var export = B(gif ? "导出 GIF" : "导出文件", () =>
+        var export = B(gif ? "导出 GIF" : "导出文件", async () =>
         {
             if (!Valid()) return;
             if (Output().Count == 0) { Note("请先选择要删除的部分"); return; }
-            if (gif && b - a > 30 && MessageBox.Show("较长的 GIF 会占用较多内存和磁盘空间，继续导出？", "OmniBox", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-            foreach (var file in files) queue.Enqueue(new(id, file, dir, fmt.SelectedItem.ToString()!.ToLowerInvariant(), a, b == total ? 0 : b, mode.SelectedIndex == 1, Width: int.Parse(width.SelectedItem.ToString()!), Fps: int.Parse(fps.SelectedItem.ToString()!), Ranges: ranges.Select(v => (v.a, v.b == total ? 0 : v.b)).ToArray()));
+            var cuts = ranges.Select(v => (v.a, v.b == total ? 0 : v.b)).ToArray();
+            var batch = files.Select(file => new Job(id, file, dir, fmt.SelectedItem.ToString()!.ToLowerInvariant(),
+                a, b == total ? 0 : b, mode.SelectedIndex == 1, Width: int.Parse(width.SelectedItem.ToString()!),
+                Fps: int.Parse(fps.SelectedItem.ToString()!), Ranges: cuts)).ToArray();
+            if (gif)
+            {
+                int version = navigationVersion;
+                var view = page;
+                var previous = result.Text;
+                view.IsEnabled = false;
+                result.Text = "正在检查 GIF 时长…";
+                try
+                {
+                    bool Current() => IsEnabled && navigationVersion == version && timer == token;
+                    var lengths = await GifLengths(batch, total, file =>
+                        Current() ? Engine.Probe(file) : throw new OperationCanceledException());
+                    if (!Current()) return;
+                    if (lengths.LongCount > 0 || lengths.Unknown > 0)
+                    {
+                        string warning = lengths.LongCount > 0 ? $"有 {lengths.LongCount} 个 GIF 超过 30 秒，最长 {lengths.Longest:0.###} 秒。\n" : "";
+                        if (lengths.Unknown > 0) warning += $"有 {lengths.Unknown} 个文件无法预先确认时长。\n";
+                        if (MessageBox.Show(this, warning + "较长的 GIF 会占用较多内存和磁盘空间，继续导出？",
+                            "OmniBox", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                    }
+                }
+                catch (OperationCanceledException) { return; }
+                finally { view.IsEnabled = true; result.Text = previous; }
+            }
+            foreach (var job in batch) queue.Enqueue(job);
             Home(5); ProcessQueue();
-        }, "#5268D9", 24);
+        }, "Primary", 24);
         DockPanel.SetDock(export, Dock.Right); bottom.Children.Add(export);
-        bottom.Children.Add(T("拖动两端选区  ·  空格播放  ·  ← → 微调 0.1 秒  ·  I / O 标记起止", 12, "#A4AEC3")); Add(bottom, 11);
+        bottom.Children.Add(T("拖动两端选区  ·  空格播放  ·  ← → 微调 0.1 秒  ·  I / O 标记起止", 12, Palette.Muted)); Add(bottom, 11);
         double W() => Math.Max(1, track.ActualWidth - 16);
         double X(double t) => 8 + (t - left) / span * W();
         void Draw()
         {
-            var color = mode.SelectedIndex == 1 ? "#FA876E" : "#819FFF";
+            var color = mode.SelectedIndex == 1 ? Palette.Negative : Palette.Accent;
             for (int i = 0; i <= 40; i++) Canvas.SetLeft(track.Children[i], 8 + W() * i / 40);
             for (int i = 0; i < 5; i++) { var stamp = stamps[i]; stamp.Text = Clock(left + i * span / 4); stamp.Measure(new Size(double.PositiveInfinity, 20)); Canvas.SetLeft(stamp, (W() + 16 - stamp.DesiredSize.Width) * i / 4); }
-            l.Background = r.Background = C(color); selected.Fill = C("#5A" + color[1..]);
+            l.Background = r.Background = C(color); selected.Fill = C(color); selected.Opacity = .35;
             Canvas.SetLeft(l, X(a) - 6); Canvas.SetLeft(r, X(b) - 6); Canvas.SetLeft(head, X(pos) - 1);
             Canvas.SetLeft(selected, X(a)); selected.Width = Math.Max(0, X(b) - X(a));
             times.Text = Clock(pos) + " / " + Clock(total);
@@ -158,7 +207,8 @@ partial class Box
             for (int i = 0; i < ranges.Count; i++)
             {
                 if (i == active) continue;
-                var v = ranges[i]; var block = new Rectangle { Width = (v.b - v.a) / span * W(), Height = 36, Fill = C("#36" + color[1..]), Stroke = C(color) };
+                var v = ranges[i]; var block = new Rectangle { Width = (v.b - v.a) / span * W(), Height = 36, Fill = C(color).CloneCurrentValue(), Stroke = C(color) };
+                block.Fill.Opacity = .21;
                 Canvas.SetLeft(block, X(v.a)); Canvas.SetTop(block, 10); saved.Children.Add(block);
             }
             result.Text = "导出 " + Clock(Output().Sum(x => x.b - x.a)) + (Engine.Plan(ranges, total, false).Count < ranges.Count ? "  ·  已合并" : "");
@@ -219,7 +269,7 @@ partial class Box
         track.MouseLeftButtonUp += (_, _) => track.ReleaseMouseCapture();
         shortcut = e =>
         {
-            if (Keyboard.FocusedElement is TextBox or ComboBox || Keyboard.Modifiers != ModifierKeys.None) return;
+            if (!page.IsEnabled || Keyboard.FocusedElement is TextBox or ComboBox || Keyboard.Modifiers != ModifierKeys.None) return;
             switch (e.Key) { case Key.Space: Play(!playing); break; case Key.I: Mark(true); break; case Key.O: Mark(false); break; case Key.Left: Seek(pos - .1); break; case Key.Right: Seek(pos + .1); break; default: return; }
             e.Handled = true;
         };

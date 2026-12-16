@@ -159,6 +159,20 @@ partial class Box
             var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bmp));
             using var f = File.Create(Path.Combine(store, name + ".png")); png.Save(f);
         }
+        await Test("下拉框文字和箭头均可点击", async () =>
+        {
+            Tool(15, null);
+            await Wait(() => All<ComboBox>().Length >= 2 && All<ComboBox>().All(c => c.ActualWidth > 0), 60);
+            foreach (var combo in All<ComboBox>())
+            {
+                var button = (FrameworkElement)combo.Template.FindName("DropDownButton", combo);
+                foreach (var x in new[] { 8, combo.ActualWidth / 2, combo.ActualWidth - 15 })
+                {
+                    var hit = combo.InputHitTest(new Point(x, combo.ActualHeight / 2));
+                    Assert(hit is DependencyObject target && button.IsAncestorOf(target), $"下拉框点击区域缺失 x={x}");
+                }
+            }
+        });
         await Test("按文件类型分组和卡片跳转", () =>
         {
             Home(0);

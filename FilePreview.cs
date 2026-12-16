@@ -56,17 +56,17 @@ partial class Box
         {
             var matching = ids.Where(available.Contains).ToArray();
             if (matching.Length == 0) continue;
-            Add(T(title, 13, "#AFB9CF", true), 20);
+            Add(T(title, 13, Palette.Secondary, true), 20);
             var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = 4 };
             foreach (var id in matching)
             {
-                var badge = new Border { Child = Glyph(icons[id], 16, colors[id]), Background = C("#20" + colors[id][1..]), Padding = new(8), CornerRadius = new(9) };
-                var button = B(Row(badge, T(labels[id], 14, bold: true)), () => Tool(id, files), "#191B23", 12);
+                var badge = ToolMark(id);
+                var button = B(Row(badge, T(labels[id], 14, bold: true)), () => Tool(id, files), Palette.Paper, 12);
                 button.Tag = id;
                 button.ToolTip = hints[id];
                 button.Height = 66;
                 button.Margin = new(5, 0, 5, 0);
-                button.BorderBrush = C("#2B2E39");
+                button.BorderBrush = C(Palette.Outline);
                 grid.Children.Add(button);
             }
             Add(grid); grid.Margin = new(-5, 9, -5, 0);
@@ -77,31 +77,31 @@ partial class Box
         var token = timer;
         int index = 0, version = 0;
         var top = new DockPanel();
-        var change = B("重新选择", () => Pick(-1)); DockPanel.SetDock(change, Dock.Right); top.Children.Add(change); top.Children.Add(Row(T("选择处理方式", 23, bold: true), T(files.Length > 1 ? $"将处理全部 {files.Length} 个文件" : "", 13, "#AAB9D9"))); Add(top, 0);
+        var change = B("重新选择", () => Pick(-1)); DockPanel.SetDock(change, Dock.Right); top.Children.Add(change); top.Children.Add(Row(T("选择处理方式", 23, bold: true), T(files.Length > 1 ? $"将处理全部 {files.Length} 个文件" : "", 13, Palette.Secondary))); Add(top, 0);
         var layout = new Grid { Height = 210 };
         layout.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
         layout.ColumnDefinitions.Add(new() { Width = new(1.12, GridUnitType.Star) });
-        var display = new Grid { Background = C("#0C0E14"), ClipToBounds = true, Margin = new(4) };
+        var display = new Grid { Background = C(Palette.Subtle), ClipToBounds = true, Margin = new(4) };
         layout.Children.Add(display);
         var panel = new StackPanel { Margin = new(18, 0, 15, 0), VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(panel, 1); layout.Children.Add(panel);
-        var title = T("", 17, bold: true); var details = T("", 13, "#AAB9D9"); var location = T("", 12, "#A9B0C3");
-        var extra = T("", 12, "#95A4BE");
+        var title = T("", 17, bold: true); var details = T("", 13, Palette.Secondary); var location = T("", 12, Palette.Muted);
+        var extra = T("", 12, Palette.Muted);
         panel.Children.Add(title); panel.Children.Add(details); panel.Children.Add(location); panel.Children.Add(extra);
         details.Margin = new(0, 9, 0, 5); extra.Margin = new(0, 7, 0, 10);
         var controls = Row(); panel.Children.Add(controls);
         var counter = T("", 13);
-        Button prev = null!, next = null!; prev = B("上一项", () => Show(index - 1), "#282B36", 8);
-        next = B("下一项", () => Show(index + 1), "#282B36", 8);
-        var remove = B("移除", () => Choose(files.Where((_, i) => i != index).ToArray(), -1), "#39303D", 8);
+        Button prev = null!, next = null!; prev = B("上一项", () => Show(index - 1), "Default", 8);
+        next = B("下一项", () => Show(index + 1), "Default", 8);
+        var remove = B("移除", () => Choose(files.Where((_, i) => i != index).ToArray(), -1), "Danger", 8);
         remove.ToolTip = "只从本次选择中移除，不删除源文件";
         if (files.Length > 1) controls.Children.Add(Row(prev, counter, next, remove));
-        Add(new Border { Child = layout, CornerRadius = new(12), Background = C("#191C25"), BorderBrush = C("#2B303D"), BorderThickness = new(1), Padding = new(6) }, 13);
+        Add(new Border { Child = layout, CornerRadius = new(12), Background = C(Palette.Panel), BorderBrush = C(Palette.Outline), BorderThickness = new(1), Padding = new(6) }, 13);
 
         void Caption(string text)
         {
             display.Children.Clear();
-            var msg = T(text, 13, "#AEBAD4"); msg.HorizontalAlignment = HorizontalAlignment.Center; msg.TextWrapping = TextWrapping.Wrap; msg.Margin = new(12); display.Children.Add(msg);
+            var msg = T(text, 13, Palette.Muted); msg.HorizontalAlignment = HorizontalAlignment.Center; msg.TextWrapping = TextWrapping.Wrap; msg.Margin = new(12); display.Children.Add(msg);
         }
         async void Show(int i)
         {
@@ -144,7 +144,7 @@ partial class Box
                             media.Play(); play.Content = "Ⅱ  暂停";
                         }
                         playing = !playing;
-                    }, "#364B88", 10);
+                    }, Palette.Tint, 10);
                     play.VerticalAlignment = VerticalAlignment.Bottom; play.HorizontalAlignment = HorizontalAlignment.Left; play.Margin = new(8); play.Padding = new(10, 5, 10, 5);
                     display.Children.Add(play);
                     media.MediaFailed += (_, _) => { if (Current()) { media.Visibility = Visibility.Hidden; play.Visibility = Visibility.Collapsed; extra.Text = "系统不支持播放此格式"; } };
@@ -164,7 +164,7 @@ partial class Box
                 else if (ext is "docx" or "txt" or "md" or "csv" or "log" or "json" or "xml" or "srt")
                 {
                     string text = await Task.Run(() => Excerpt(path, ext)); if (!Current()) return;
-                    var sample = T(text, 13, "#D4DEF2"); sample.TextWrapping = TextWrapping.Wrap; sample.Margin = new(12); sample.VerticalAlignment = VerticalAlignment.Top;
+                    var sample = T(text, 13, Palette.Secondary); sample.TextWrapping = TextWrapping.Wrap; sample.Margin = new(12); sample.VerticalAlignment = VerticalAlignment.Top;
                     display.Children.Clear(); display.Children.Add(new ScrollViewer { Content = sample, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
                     extra.Text = "正文节选";
                 }

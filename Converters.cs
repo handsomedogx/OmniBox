@@ -17,6 +17,8 @@ static partial class Engine
             {
                 using (image)
                 {
+                    StopToken.ThrowIfCancellationRequested();
+                    Report("渲染 PDF", detail: $"第 {outputs.Count + 1} 页");
                     var name = $"page-{outputs.Count + 1:D4}.{j.Ext}";
                     outputs.Add(name);
                     using var stream = File.Create(Path.Combine(tmp, name));
@@ -26,6 +28,7 @@ static partial class Engine
             if (outputs.Count == 0) throw new Exception("PDF 没有可导出的页面");
             var dst = stem;
             for (int i = 2; Path.Exists(dst); i++) dst = stem + "_" + i;
+            active.Value?.Publish();
             Directory.Move(tmp, dst);
             return Path.Combine(dst, outputs[0]);
         }
@@ -75,7 +78,9 @@ static partial class Engine
             case 11:
                 var end = j.End > 0 ? j.End : (await Probe(j.File)).duration;
                 if (end <= j.Start) throw new Exception("请选择有效的 GIF 区间");
-                await Run("ffmpeg", "-nostdin", "-v", "error", "-ss", j.Start.ToString(CultureInfo.InvariantCulture), "-t", (end - j.Start).ToString(CultureInfo.InvariantCulture), "-i", j.File, "-an", "-filter_complex", $"[0:V:0]fps={j.Fps},scale='min(iw,{j.Width})':-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1:dither=bayer", "-loop", "0", dst); break;
+                ffDuration.Value = end - j.Start;
+                ffStage.Value = "生成 GIF";
+                await Run("ffmpeg", "-nostdin", "-v", "error", "-progress", "pipe:1", "-nostats", "-ss", j.Start.ToString(CultureInfo.InvariantCulture), "-t", (end - j.Start).ToString(CultureInfo.InvariantCulture), "-i", j.File, "-an", "-filter_complex", $"[0:V:0]fps={j.Fps},scale='min(iw,{j.Width})':-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1:dither=bayer", "-loop", "0", dst); break;
             case 12:
                 List<string> args = ["-map", "0:a:0", "-af", "volume=" + (j.Volume / 100.0).ToString(CultureInfo.InvariantCulture)];
                 if (j.Ext == "mp4") args.AddRange(["-map", "0:V:0", "-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac"]);

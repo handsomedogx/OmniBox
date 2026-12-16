@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -9,7 +8,7 @@ partial class Box
         SpeechOptions(refresh);
         if (useQwen) return;
         Add(T("Whisper 语音模型", 17, bold: true), 26);
-        Add(T("点击下方选项打开下载页，自行下载后选择本地文件。中文请使用多语言版。", 13, "#ADB4C5"));
+        Add(T("点击下方选项打开下载页，自行下载后选择本地文件。中文请使用多语言版。", 13, Palette.Muted));
         foreach (var (key, size, hint) in new[] { ("tiny", "77.7 MB", "轻量试用"), ("base", "148 MB", "日常短录音"), ("small", "488 MB", "推荐用于中文访谈"), ("medium", "1.53 GB", "复杂录音，耗时较长") })
         {
             Add(B($"ggml-{key}.bin      ·      {size}      ·      {hint}      ↗", () => Open($"https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-{key}.bin")), 7);
@@ -21,7 +20,7 @@ partial class Box
             using var f = File.OpenRead(d.FileName);
             if (f.Length < 1024 || new BinaryReader(f).ReadUInt32() != 0x67676d6c || d.FileName.Contains(".en.")) { Note("请选择多语言版 Whisper GGML 文件"); return; }
             model = d.FileName; File.WriteAllText(store + "/model", model); refresh();
-        }, "#5268D9"), T(File.Exists(model) ? Path.GetFileName(model) : "尚未配置模型")));
+        }, "Primary"), T(File.Exists(model) ? Path.GetFileName(model) : "尚未配置模型")));
     }
     void OpenOutput(string? source = null)
     {
@@ -32,7 +31,7 @@ partial class Box
     }
     void Folder(string[]? files = null)
     {
-        var path = T("", 13, "#ABB4C9");
+        var path = T("", 13, Palette.Muted);
         void Refresh()
         {
             path.Text = dir.Length > 0 ? dir : files?.Length == 1 ? "源文件目录  ·  " + Path.GetDirectoryName(files[0]) : "保存到各自的源文件目录";
@@ -52,7 +51,7 @@ partial class Box
             if (d.ShowDialog() == true) SetFolder(d.FolderName);
         }), B("打开目录", () => OpenOutput(files?.FirstOrDefault()))), 20); Add(path, 7);
     }
-    static ComboBox Choice(string s) => new() { Background = C("#252936"), Foreground = C("#F0F2FF"), ItemsSource = s.Split(' '), SelectedIndex = 0, MinWidth = 120 };
+    static ComboBox Choice(string s) => new() { ItemsSource = s.Split(' '), SelectedIndex = 0, MinWidth = 120 };
     static double Seconds(string input)
     {
         var parts = input.Trim().Split(':');
@@ -70,23 +69,6 @@ partial class Box
         status.Text = current != null ? "●    正在本地处理" : "●    本地模式";
         count.Text = "任务队列    " + (queue.Count + (current == null ? 0 : 1));
         if (screen == 5) Home(5);
-    }
-    void Save()
-    {
-        try { File.WriteAllText(store + "/tasks.json", JsonSerializer.Serialize(history.Take(150))); } catch (IOException) { }
-    }
-    static string NameOf(Job j) => labels[j.Tool] + (j.QwenPython != null ? " · Qwen" : "") + (j.IconSize > 0 ? $" {j.IconSize}px" : "") + "   ·   " + Path.GetFileName(j.File);
-    async void ProcessQueue()
-    {
-        if (current != null) { Update(); return; }
-        while (queue.TryDequeue(out var job))
-        {
-            current = job; taskWatch.Restart(); taskProgress = new("准备文件"); Update();
-            var name = $"{DateTime.Now:MM-dd HH:mm}   " + NameOf(job);
-            try { var result = await Task.Run(() => Engine.ExecuteTracked(job, p => Dispatcher.BeginInvoke(() => { if (!ReferenceEquals(current, job)) return; taskProgress = p; RefreshTaskProgress(); }))); history.Insert(0, new(name, "已完成", result, taskWatch.Elapsed.TotalSeconds)); }
-            catch (Exception ex) { history.Insert(0, new(name, "失败", ex.Message, taskWatch.Elapsed.TotalSeconds)); }
-            Save();
-        }
-        current = null; Update();
+        else if (screen == 0) refreshRecentTasks?.Invoke();
     }
 }

@@ -5,9 +5,43 @@ using System.Windows.Shapes;
 using Path = System.IO.Path;
 partial class Box
 {
+    static Job ImagePdfJob(string[] files, string output)
+    {
+        // Navigation retains the reorderable list. A submitted job owns its page order.
+        var pages = files.ToArray();
+        return new Job(14, pages[0], output, "pdf", Pages: pages);
+    }
+
+    static Border ToolMark(int id)
+    {
+        const double size = 38;
+        var mark = new Border
+        {
+            Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center
+        };
+        mark.SetResourceReference(Border.BackgroundProperty, ArtworkKey(id) + "Brush");
+        RenderOptions.SetBitmapScalingMode(mark, BitmapScalingMode.HighQuality);
+        return mark;
+    }
+
+    static StackPanel ToolHeading(int id, string? hint = null)
+    {
+        var caption = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        caption.Children.Add(T(labels[id], 24, bold: true));
+        if (hint != null)
+        {
+            var description = T(hint, 13, Palette.Muted);
+            description.Margin = new(0, 4, 0, 0);
+            caption.Children.Add(description);
+        }
+        return Row(ToolMark(id), caption);
+    }
+
     async void Tool(int id, string[]? files)
     {
+        if (screen == 10 + id && editorChanges.ContainsKey(screen)) return;
         StartPage(10 + id);
+        if (ResumeEditor()) return;
         var pageToken = timer;
         try
         {
@@ -16,7 +50,8 @@ partial class Box
             if (id == CurrencyTool) { CurrencyPage(); return; }
             if (id == 24) { CodexPage(); return; }
             if (id == 23) { PromptPage(); return; }
-            if (id != 10 || files == null) Head(labels[id], id == 15 ? JsonHint : hints[id]); if (id == 15) { JsonPage(); return; }
+            if (id != 10 || files == null) Add(ToolHeading(id, id == 15 ? JsonHint : hints[id]), 0);
+            if (id == 15) { JsonPage(); return; }
             if (id >= 15 && id <= 21) { Developer(id, files); return; }
             if (id == 6)
             {
@@ -28,14 +63,14 @@ partial class Box
             if (files == null) { DropBox(id); return; }
             if (id == 22) { Rename(files); return; }
             if (id != 10) Add(Row(B("重新选择", () => Pick(id)), T($"共 {files.Length} 个文件")));
-            var name = T(Path.GetFileName(files[0]), 14, "#ABBFFF"); name.ToolTip = string.Join("\n", files);
+            var name = T(Path.GetFileName(files[0]), 14, Palette.Accent); name.ToolTip = string.Join("\n", files);
             if (id == 10)
             {
                 var header = new DockPanel();
                 var change = B("重新选择", () => Pick(id)); DockPanel.SetDock(change, Dock.Right); header.Children.Add(change);
-                var title = T(labels[id], 23, bold: true); title.Margin = new(0, 0, 16, 0); header.Children.Add(title); header.Children.Add(name);
+                var title = ToolHeading(id); title.Margin = new(0, 0, 16, 0); header.Children.Add(title); header.Children.Add(name);
                 Add(header, 0);
-                if (files.Length > 1) Add(T($"共 {files.Length} 张  ·  预览首图，其余图片按相同比例裁剪", 13, "#AAB6CB"), 4);
+                if (files.Length > 1) Add(T($"共 {files.Length} 张  ·  预览首图，其余图片按相同比例裁剪", 13, Palette.Muted), 4);
             }
             else Add(name, 8);
             bool Video(string path) => Allowed(0).Contains(Path.GetExtension(path).TrimStart('.').ToLowerInvariant());
@@ -55,7 +90,7 @@ partial class Box
             var iconMode = Choice("合并为多尺寸图标 按尺寸分别导出");
             if (id == 9)
             {
-                var expected = T("", 14, "#91B6FF");
+                var expected = T("", 14, Palette.Accent);
                 void CountIcons() => expected.Text = iconMode.SelectedIndex == 0 ? $"{files.Length} 张图片 → {files.Length} 个 ICO，每个文件内含 7 种尺寸" : $"{files.Length} 张图片 × 7 种尺寸 → {files.Length * 7} 个独立 ICO 文件";
                 iconMode.SelectionChanged += (_, _) => CountIcons(); CountIcons();
                 Add(Row(T("生成方式"), iconMode)); Add(expected);
@@ -65,7 +100,7 @@ partial class Box
             {
                 var val = T("100%"); volume.ValueChanged += (_, _) => val.Text = $"{volume.Value:0}%";
                 Add(Row(T("音量"), volume, val, B("重置", () => volume.Value = 100)));
-                Add(T("0% 静音，100% 保持原音量。过度放大可能造成失真。", 13, "#B2BCD1"));
+                Add(T("0% 静音，100% 保持原音量。过度放大可能造成失真。", 13, Palette.Muted));
             }
             if (id == 13) { Add(Row(T("分辨率 DPI"), dpi)); Add(T("每个 PDF 单独创建文件夹，按页码保存。")); }
             if (id == 14)
@@ -77,7 +112,7 @@ partial class Box
                 Add(list); Show(0); Add(Row(B("上移", () => Move(-1)), B("下移", () => Move(1)), T("按列表顺序合并，默认存到首张图片所在目录。", 12)));
             }
             Add(Row(T("输出格式"), fmt));
-            if (id == 6) Add(Row(T("语音语言"), lang, T(useQwen ? Qwen.Name : Path.GetFileName(model), 12, "#ABB4C9")));
+            if (id == 6) Add(Row(T("语音语言"), lang, T(useQwen ? Qwen.Name : Path.GetFileName(model), 12, Palette.Muted)));
             if (id is 3 or 4)
             {
                 var value = T("80"); quality.ValueChanged += (_, _) => value.Text = ((int)quality.Value).ToString();
@@ -86,18 +121,24 @@ partial class Box
                 fmt.SelectionChanged += (_, _) => Toggle(); Toggle();
             }
             Folder(files);
-            Add(B("    开始处理    ", () =>
+            var start = B("开始处理", () =>
             {
                 try
                 {
                     var vf = filter();
-                    foreach (var file in files.Take(id == 14 ? 1 : files.Length))
-                        foreach (int size in id == 9 && iconMode.SelectedIndex == 1 ? Engine.IconSizes : new[] { 0 })
-                            queue.Enqueue(new Job(id, file, dir, IconSize: size, Ext: fmt.SelectedItem.ToString()!.ToLowerInvariant(), Quality: (int)quality.Value, Lang: new[] { "zh", "auto", "en", "ja" }[lang.SelectedIndex], Model: id == 6 && useQwen ? qwenDir : model, QwenPython: id == 6 && useQwen ? Qwen.Python(store) : null, Pages: id == 14 ? files : null, Filter: vf, Width: int.Parse(dpi.SelectedItem.ToString()!), Volume: (int)volume.Value));
+                    if (id == 14) queue.Enqueue(ImagePdfJob(files, dir));
+                    else
+                    {
+                        foreach (var file in files)
+                            foreach (int size in id == 9 && iconMode.SelectedIndex == 1 ? Engine.IconSizes : new[] { 0 })
+                                queue.Enqueue(new Job(id, file, dir, IconSize: size, Ext: fmt.SelectedItem.ToString()!.ToLowerInvariant(), Quality: (int)quality.Value, Lang: new[] { "zh", "auto", "en", "ja" }[lang.SelectedIndex], Model: id == 6 && useQwen ? qwenDir : model, QwenPython: id == 6 && useQwen ? Qwen.Python(store) : null, Filter: vf, Width: int.Parse(dpi.SelectedItem.ToString()!), Volume: (int)volume.Value));
+                    }
                     Home(5); ProcessQueue();
                 }
                 catch (Exception ex) { Note(ex.Message); }
-            }, "#5268D9"), 20);
+            }, "Primary", 32);
+            start.HorizontalAlignment = HorizontalAlignment.Left;
+            Add(start, 20);
         }
         catch (Exception e) { if (pageToken == timer) { Note(e.Message); Home(0); } }
     }

@@ -23,14 +23,22 @@ static partial class Engine
     }
     static async Task<string> Run(string exe, params string[] args)
     {
+        using var probeLimit = exe == "ffprobe" ? CancellationTokenSource.CreateLinkedTokenSource(StopToken) : null;
+        probeLimit?.CancelAfter(TimeSpan.FromMinutes(1));
+        var cancel = probeLimit?.Token ?? StopToken;
+        cancel.ThrowIfCancellationRequested();
         var info = new ProcessStartInfo(Bin(exe)) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true, StandardErrorEncoding = Encoding.UTF8 };
         foreach (var a in args) info.ArgumentList.Add(a);
         using var p = Process.Start(info)!;
+        using var registration = StopProcessOnCancel(p, cancel);
         var err = p.StandardError.ReadToEndAsync();
-                var text = new StringBuilder();
+        var text = new StringBuilder();
+        double lastTime = -1;
         while (await p.StandardOutput.ReadLineAsync() is { } line) {
-            text.AppendLine(line);
-            if (exe == "ffmpeg" && line.StartsWith("out_time_us=") && double.TryParse(line[12..], out var microseconds)) {
+            if (exe != "ffmpeg") text.AppendLine(line);
+            if (exe == "ffmpeg" && line.StartsWith("out_time_us=") && double.TryParse(line[12..], out var microseconds)
+                && microseconds > lastTime && !cancel.IsCancellationRequested) {
+                lastTime = microseconds;
                 double? fraction = ffDuration.Value is > 0 ? Math.Clamp(microseconds / 1000000 / ffDuration.Value.Value, 0, 1) : null;
                 Report(ffStage.Value ?? "媒体处理中", fraction);
             }
@@ -38,6 +46,9 @@ static partial class Engine
         var output = text.ToString();
         await p.WaitForExitAsync();
         var msg = (await err).Trim();
+        if (cancel.IsCancellationRequested && !StopToken.IsCancellationRequested)
+            throw new TimeoutException("读取媒体信息超过 1 分钟，请检查文件是否可用。");
+        cancel.ThrowIfCancellationRequested();
         if (p.ExitCode != 0) throw new Exception(msg.Length > 0 ? msg : "处理失败，请检查文件格式");
         return output;
     }
@@ -45,8 +56,9 @@ static partial class Engine
     static readonly AsyncLocal<string?> ffStage = new();
     static async Task<string> FF(string src, string dst, params string[] args)
     {
-        if (progress.Value == null) return await Run("ffmpeg", ["-nostdin", "-v", "error", "-xerror", "-i", src, .. args, dst]);
-        try { ffDuration.Value = (await Probe(src)).duration; } catch { ffDuration.Value = null; }
+        if (active.Value == null) return await Run("ffmpeg", ["-nostdin", "-v", "error", "-xerror", "-i", src, .. args, dst]);
+        try { ffDuration.Value = (await Probe(src)).duration; }
+        catch (Exception) when (!StopToken.IsCancellationRequested) { ffDuration.Value = null; }
         ffStage.Value = dst.EndsWith(".txt.wav", StringComparison.OrdinalIgnoreCase) || dst.EndsWith(".srt.wav", StringComparison.OrdinalIgnoreCase) ? "提取并转换音频" : "媒体处理中";
         if (args.Contains("-filter_complex")) ffDuration.Value = null;
         Report(ffStage.Value);
@@ -100,18 +112,20 @@ static partial class Engine
     }
     static Task Word(string src, string dst)
     {
+        var cancel = StopToken;
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var t = new Thread(() =>
         {
             try
             {
+                cancel.ThrowIfCancellationRequested();
                 dynamic app = Activator.CreateInstance(Type.GetTypeFromProgID("Word.Application") ?? throw new Exception("需要安装 Microsoft Word"))!;
                 try
                 {
                     app.AutomationSecurity = 3;
                     app.DisplayAlerts = 0;
                     dynamic doc = app.Documents.Open(src, ConfirmConversions: false, ReadOnly: true, AddToRecentFiles: false, Visible: false, PasswordDocument: "");
-                    try { doc.ExportAsFixedFormat(dst, 17); }
+                    try { cancel.ThrowIfCancellationRequested(); doc.ExportAsFixedFormat(dst, 17); }
                     finally { doc.Close(false); }
                 }
                 finally { app.Quit(false); }
@@ -120,6 +134,7 @@ static partial class Engine
             catch (Exception ex) { done.SetException(ex); }
         });
         t.SetApartmentState(ApartmentState.STA);
+        t.IsBackground = true;
         t.Start();
         return done.Task;
     }
@@ -138,7 +153,7 @@ static partial class Engine
             using var stream = File.OpenRead(wav);
             using var writer = new StreamWriter(dst, false, new UTF8Encoding(true));
             int i = 0;
-            await foreach (var s in proc.ProcessAsync(stream))
+            await foreach (var s in proc.ProcessAsync(stream, StopToken))
             {
                 Report("语音识别", duration > 0 ? Math.Clamp(s.End.TotalSeconds / duration, 0, 1) : null, $"已识别至 {s.End:hh\\:mm\\:ss}");
                 if (string.IsNullOrWhiteSpace(s.Text)) continue;
@@ -154,6 +169,7 @@ static partial class Engine
     }
     public static async Task<string> Execute(Job j)
     {
+        StopToken.ThrowIfCancellationRequested();
         Directory.CreateDirectory(j.Dir);
         if (j.Tool == 13) return RenderPdf(j); var temp = Path.Combine(j.Dir, $"omni-{Guid.NewGuid():N}.{j.Ext}");
         try
@@ -177,6 +193,7 @@ static partial class Engine
             var dst = stem + "." + j.Ext;
             for (int n = 2; File.Exists(dst); n++) dst = $"{stem}_{n}.{j.Ext}";
             Report("保存结果");
+            active.Value?.Publish();
             File.Move(temp, dst);
             return dst;
         }

@@ -12,8 +12,8 @@ using QRCoder;
 
 partial class Box
 {
-    static TextBox Field(string value = "", int w = 140) => new() { Background = C("#252936"), Foreground = C("#F0F2FF"), Text = value, Width = w };
-    static TextBox Area(int height) => new() { Background = C("#252936"), Foreground = C("#F0F2FF"), AcceptsReturn = true, Height = height, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new("Consolas, Microsoft YaHei UI"), Padding = new(12) };
+    static TextBox Field(string value = "", int w = 140) => new() { Text = value, Width = w };
+    static TextBox Area(int height) => new() { AcceptsReturn = true, Height = height, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new("Consolas, Microsoft YaHei UI"), Padding = new(12) };
     static BitmapImage Picture(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes);
@@ -81,7 +81,7 @@ partial class Box
             {
                 try { if (input.Text == "") throw new Exception("请输入内容"); data = PngByteQRCodeHelper.GetQRCode(input.Text, QRCodeGenerator.ECCLevel.M, 12); image.Source = Picture(data); }
                 catch (Exception e) { Note(e.Message); }
-            }, "#5268D9"), B("保存 PNG", () =>
+            }, "Primary"), B("保存 PNG", () =>
             {
                 if (data == null) { Note("请先生成二维码"); return; }
                 var dialog = new SaveFileDialog { Filter = "PNG|*.png", FileName = "QRCode.png" };
@@ -112,7 +112,7 @@ partial class Box
                 }
                 catch (Exception e) { output.Text = e.Message; }
                 finally { actions.IsEnabled = true; }
-            }, item == names[0] ? "#5268D9" : "#282B36");
+            }, item == names[0] ? "Primary" : "Default");
             btn.Margin = new(0, 0, 10, 0); actions.Children.Add(btn);
         }
         actions.Children.Add(B("复制结果", () => { try { Clipboard.SetText(output.Text); } catch (Exception ex) { Note(ex.Message); } }));

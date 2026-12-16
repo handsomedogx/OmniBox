@@ -27,10 +27,10 @@ partial class Box
     }
     void ComparePage()
     {
-        const string red = "#FFA5AA", green = "#78E2BA", muted = "#9FAEC6";
+        const string red = Palette.Negative, green = Palette.Positive, muted = Palette.Muted;
         var changes = new List<Change>();
-        var leftPaint = new Highlights("#FFD1D3", "#753342");
-        var rightPaint = new Highlights("#B4FFE1", "#155844");
+        var leftPaint = new Highlights(Palette.Negative, Palette.Removed);
+        var rightPaint = new Highlights(Palette.Positive, Palette.Added);
         var edits = new Grid();
         edits.ColumnDefinitions.Add(new()); edits.ColumnDefinitions.Add(new() { Width = new(12) }); edits.ColumnDefinitions.Add(new());
         var spaces = new CheckBox { Content = "忽略空白", VerticalAlignment = VerticalAlignment.Center };
@@ -41,17 +41,17 @@ partial class Box
         var pos = T("", 12, muted);
         var rows = new StackPanel();
         var list = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        Button Mini(string text, Action action, string bg = "#252A37")
+        Button Mini(string text, Action action, string bg = "Default")
         {
             var btn = B(text, () => { try { action(); } catch (Exception e) { Note(e.Message); } }, bg, 10);
             btn.Padding = new(10, 6, 10, 6); btn.FontSize = 13; return btn;
         }
         TextEditor Pane(int col, string name, string accent, Highlights paint)
         {
-            var editor = new TextEditor { ShowLineNumbers = true, WordWrap = true, Background = C("#171A23"), Foreground = C("#E7EBF6"), LineNumbersForeground = C("#727F99"), FontFamily = new("Consolas, Microsoft YaHei UI"), FontSize = 16, Padding = new(10, 14, 10, 12), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-            editor.TextArea.Caret.CaretBrush = Brushes.White;
+            var editor = new TextEditor { ShowLineNumbers = true, WordWrap = true, Background = C(Palette.Panel), Foreground = C(Palette.Text), LineNumbersForeground = C(Palette.Muted), FontFamily = new("Consolas, Microsoft YaHei UI"), FontSize = 16, Padding = new(10, 14, 10, 12), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            editor.TextArea.Caret.CaretBrush = editor.Foreground;
             editor.TextArea.TextView.LineTransformers.Add(paint);
-            var placeholder = T(col == 0 ? "在这里粘贴原文…" : "在这里粘贴修改后的文本…", 14, "#808CA4");
+            var placeholder = T(col == 0 ? "在这里粘贴原文…" : "在这里粘贴修改后的文本…", 14, Palette.Muted);
             placeholder.Margin = new(43, 15, 0, 0); placeholder.VerticalAlignment = VerticalAlignment.Top; placeholder.IsHitTestVisible = false;
             var count = T("0 字", 12, muted);
             var body = new Grid(); body.Children.Add(editor); body.Children.Add(placeholder);
@@ -59,13 +59,17 @@ partial class Box
             var tools = Row(Mini("打开", () =>
             {
                 var file = new OpenFileDialog { Filter = "文本文件|*.txt;*.md;*.csv;*.json;*.xml;*.log;*.srt;*.cs;*.js;*.html|所有文件|*.*" };
-                if (file.ShowDialog() == true) Put(File.ReadAllText(file.FileName));
+                if (file.ShowDialog() == true && AllowReplace(editor))
+                {
+                    Put(File.ReadAllText(file.FileName));
+                    editor.Document.UndoStack.MarkAsOriginalFile();
+                }
             }), Mini("粘贴", () => { if (Clipboard.ContainsText()) Put(Clipboard.GetText()); }), Mini("复制", () => Clipboard.SetText(editor.Text)));
-            var top = new DockPanel { Background = C("#20242F") };
+            var top = new DockPanel { Background = C(Palette.Panel) };
             tools.Margin = new(0, 8, 10, 8); DockPanel.SetDock(tools, Dock.Right); top.Children.Add(tools);
             var heading = Row(T(name, 15, accent, true), count); heading.Margin = new(14, 0, 0, 0); top.Children.Add(heading);
             var panel = new DockPanel(); DockPanel.SetDock(top, Dock.Top); panel.Children.Add(top); panel.Children.Add(body);
-            var border = new Border { CornerRadius = new(9), BorderBrush = C("#303644"), BorderThickness = new(1), Child = panel, Background = C("#171A23"), Padding = new(1) };
+            var border = new Border { CornerRadius = new(9), BorderBrush = C(Palette.Outline), BorderThickness = new(1), Child = panel, Background = C(Palette.Panel), Padding = new(1) };
             Grid.SetColumn(border, col); edits.Children.Add(border);
             editor.TextChanged += (_, _) =>
             {
@@ -75,6 +79,10 @@ partial class Box
             return editor;
         }
         var left = Pane(0, "原文", red, leftPaint); var right = Pane(2, "新文本", green, rightPaint);
+        static bool Unsaved(TextEditor editor) => editor.Document.TextLength != 0 && !editor.Document.UndoStack.IsOriginalFile;
+        bool AllowReplace(params TextEditor[] editors) =>
+            !editors.Any(Unsaved) || ConfirmDiscard("打开文件会替换当前未保存的对比文本，继续吗？");
+        editorChanges[screen] = () => Unsaved(left) || Unsaved(right);
         void PutFile(TextEditor editor, string text) { editor.Document.Replace(0, editor.Document.TextLength, text); editor.ScrollToHome(); }
         page.Tag = (Action<string[], double>)((files, x) =>
         {
@@ -84,8 +92,13 @@ partial class Box
                 if (files.Any(f => !File.Exists(f) || new FileInfo(f).Length > 8000000)) throw new Exception("拖入的文件需为 8 MB 以内的文本文件");
                 var texts = files.Select(f => File.ReadAllText(f, new System.Text.UTF8Encoding(false, true))).ToArray();
                 if (texts.Any(t => t.Contains((char)0))) throw new Exception("请拖入文本文件");
-                if (texts.Length == 2) { PutFile(left, texts[0]); PutFile(right, texts[1]); }
-                else PutFile(x < page.ActualWidth / 2 ? left : right, texts[0]);
+                TextEditor[] targets = texts.Length == 2 ? [left, right] : [x < page.ActualWidth / 2 ? left : right];
+                if (!AllowReplace(targets)) return;
+                for (int i = 0; i < targets.Length; i++)
+                {
+                    PutFile(targets[i], texts[i]);
+                    targets[i].Document.UndoStack.MarkAsOriginalFile();
+                }
             }
             catch (Exception ex) { Note(ex.Message); }
         });
@@ -122,7 +135,7 @@ partial class Box
             }
             finally { scrolling = false; }
             for (int n = 0; n < rows.Children.Count; n++) if (rows.Children[n] is Button button)
-                button.BorderBrush = n == active % perPage ? C("#869AFF") : Brushes.Transparent;
+                button.BorderBrush = n == active % perPage ? C(Palette.Focus) : Brushes.Transparent;
             ((FrameworkElement)rows.Children[active % perPage]).BringIntoView();
             pos.Text = $"{active + 1} / {changes.Count}";
         }
@@ -137,7 +150,7 @@ partial class Box
                 int i = index; var c = changes[i];
                 var point = left.Document.GetLocation(c.Old.Start);
                 var panel = new DockPanel();
-                var kind = T(c.Kind, 13, c.Kind == "删除" ? red : c.Kind == "新增" ? green : "#FFCF92", true);
+                var kind = T(c.Kind, 13, c.Kind == "删除" ? red : c.Kind == "新增" ? green : Palette.Amber, true);
                 kind.Width = 46; panel.Children.Add(kind);
                 var location = T($"行 {point.Line}  ·  列 {point.Column}", 12, muted); location.Width = 116; panel.Children.Add(location);
                 var line = T("", 15); line.TextWrapping = TextWrapping.Wrap; line.TextTrimming = TextTrimming.None;
@@ -145,14 +158,14 @@ partial class Box
                 {
                     if (span.Count == 0) return;
                     var value = text[span.Start..span.End]; if (span.Count > 140) value = new StringInfo(value).SubstringByTextElements(0, 140) + "…";
-                    var run = new Run(Visible(value)) { Foreground = C(deletion ? red : green), Background = C(deletion ? "#512934" : "#16463D") };
+                    var run = new Run(Visible(value)) { Foreground = C(deletion ? red : green), Background = C(deletion ? Palette.Removed : Palette.Added) };
                     if (deletion) run.TextDecorations = TextDecorations.Strikethrough;
                     line.Inlines.Add(run);
                 }
                 Snippet(a, c.Old, true);
                 if (c.Old.Count > 0 && c.New.Count > 0) line.Inlines.Add(new Run("   →   ") { Foreground = C(muted) });
                 Snippet(b, c.New, false); panel.Children.Add(line);
-                var btn = B(panel, () => Jump(i), "#1C202B", 14);
+                var btn = B(panel, () => Jump(i), Palette.Panel, 14);
                 btn.HorizontalContentAlignment = HorizontalAlignment.Stretch; btn.Margin = new(0, 0, 0, 5);
                 btn.ToolTip = "点击定位两侧原文"; rows.Children.Add(btn);
             }
@@ -163,7 +176,7 @@ partial class Box
         var title = new DockPanel();
         var actions = Row(Mini("交换左右", () => { var a = left.Text; PutFile(left, right.Text); PutFile(right, a); }),
             Mini("清空", () => { left.Document.Replace(0, left.Document.TextLength, ""); right.Document.Replace(0, right.Document.TextLength, ""); }));
-        DockPanel.SetDock(actions, Dock.Right); title.Children.Add(actions); title.Children.Add(T("文本对比", 25, bold: true)); Add(title, 0);
+        DockPanel.SetDock(actions, Dock.Right); title.Children.Add(actions); title.Children.Add(ToolHeading(21)); Add(title, 0);
         var filters = new DockPanel(); var options = Row(spaces, fold, sync); DockPanel.SetDock(options, Dock.Right); filters.Children.Add(options);
         filters.Children.Add(T("输入或拖入文本文件，自动对比。", 13, muted)); Add(filters, 13);
         Add(edits, 17);

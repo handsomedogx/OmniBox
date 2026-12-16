@@ -29,6 +29,11 @@ partial class Box
                 e.Handled = true;
                 if (!e.IsRepeat) Navigate(key is Key.BrowserForward or Key.Right);
             }
+            else if (key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) SearchTools();
+            }
             else shortcut?.Invoke(e);
         };
         foreach (var command in new[] { NavigationCommands.BrowseBack, NavigationCommands.BrowseForward })
@@ -36,24 +41,14 @@ partial class Box
             CommandBindings.Add(new CommandBinding(command, (_, e) => { e.Handled = true; Navigate(command == NavigationCommands.BrowseForward); }, (_, e) => { e.CanExecute = true; e.Handled = true; }));
         }
     }
-    void NavigationButtons()
-    {
-        Button Arrow(bool forward)
-        {
-            var b = B(Glyph(forward ? "\uE72A" : "\uE72B", 14), () => Navigate(forward), "#20232D");
-            b.ToolTip = forward ? "前进  ·  鼠标侧键 2 / Alt + →" : "后退  ·  鼠标侧键 1 / Alt + ←";
-            b.IsEnabled = (forward ? future : past).Count > 0;
-            b.Opacity = b.IsEnabled ? 1 : .35; b.Width = 65; b.Padding = new(0, 6, 0, 6);
-            b.HorizontalContentAlignment = HorizontalAlignment.Center; return b;
-        }
-        var buttons = Row(Arrow(false), Arrow(true)); buttons.Margin = new(4, 0, 0, 10); nav.Children.Add(buttons);
-    }
     Visit Leave()
     {
         var id = screen;
-        Action? rebuild = id >= 0 && id < categories.Length ? () => Home(id) : rebuildView;
+        Action? rebuild = rebuildView;
+        if (rebuild == null && IsHomePage(id)) rebuild = () => Home(id);
         var visit = rebuild != null ? new Visit(id, scroll.VerticalOffset, null, null, null, null, null, rebuild)
             : new Visit(id, scroll.VerticalOffset, page, timer, shortcut, jsonImport, resumeView, null);
+        RememberEditor(visit);
         leaveView?.Invoke();
         leaveView = resumeView = rebuildView = null;
         timer.Stop(); player?.Close(); player = null; shortcut = null; jsonImport = null;
@@ -76,7 +71,7 @@ partial class Box
         if (screen >= 0)
         {
             var previous = Leave();
-            if (screen != id || id >= categories.Length)
+            if (screen != id || !IsHomePage(id))
             {
                 past.Add(previous);
                 if (past.Count > 12) past.RemoveAt(0);

@@ -10,7 +10,7 @@ partial class Box
     void PromptPage()
     {
         rebuildView = () => Tool(23, null);
-        Head("提示词管理", "仅保存在本机，按最近编辑时间排列。");
+        Add(ToolHeading(23, "仅保存在本机，按最近编辑时间排列。"), 0);
         var path = Path.Combine(store, "prompts.json");
         string? Read()
         {
@@ -27,25 +27,26 @@ partial class Box
         }
         catch (Exception ex)
         {
-            Add(T("无法读取提示词，原文件已保留。请检查 prompts.json。", 14, "#FFAA99"));
+            Add(T("无法读取提示词，原文件已保留。请检查 prompts.json。", 14, Palette.Negative));
             Add(T(ex.Message, 12));
             Add(B("打开数据目录", () => Open(store)));
             return;
         }
 
         var search = Field();
+        System.Windows.Automation.AutomationProperties.SetHelpText(search, "搜索标题或正文");
         search.Width = double.NaN;
-        var summary = T("", 13, "#AAB4CB");
+        var summary = T("", 13, Palette.Muted);
         var list = new StackPanel();
         search.Padding = new(10, 7, 10, 7);
         var bar = new DockPanel();
-        var create = B("＋ 新建提示词", () => EditPrompt(null), "#465ABB");
+        var create = B("＋ 新建提示词", () => EditPrompt(null), "Primary");
         create.Margin = new(12, 0, 0, 0);
         DockPanel.SetDock(create, Dock.Right);
         bar.Children.Add(create);
         bar.Children.Add(search);
-        Add(T("搜索标题或正文", 13), 22);
-        Add(bar, 6);
+        System.Windows.Automation.AutomationProperties.SetName(search, "搜索提示词");
+        Add(bar, 22);
         Add(summary);
         Add(list, 8);
         search.TextChanged += (_, _) => Render();
@@ -93,7 +94,7 @@ partial class Box
                 Owner = this, Title = original == null ? "新建提示词" : "编辑提示词",
                 Width = 600, Height = 510, MinWidth = 400, MinHeight = 340,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Background = Background, FontFamily = FontFamily, FontSize = FontSize, Content = panel
+                Background = C(Palette.Paper), FontFamily = FontFamily, FontSize = FontSize, Content = panel
             };
             var title = Field(original?.Title ?? "");
             title.Width = double.NaN;
@@ -116,7 +117,7 @@ partial class Box
                 Render();
                 scroll.ScrollToTop();
             }
-            var buttons = Row(B("取消", dialog.Close), B("保存", Commit, "#465ABB"));
+            var buttons = Row(B("取消", dialog.Close), B("保存", Commit, "Primary"));
             buttons.HorizontalAlignment = HorizontalAlignment.Right;
             DockPanel.SetDock(buttons, Dock.Bottom);
             panel.Children.Add(buttons);
@@ -154,22 +155,22 @@ partial class Box
                 {
                     try { Clipboard.SetText(item.Body); summary.Text = "已复制正文 · " + item.Title; }
                     catch (Exception ex) { Note(ex.Message); }
-                }, "#334474"), B("编辑", () => EditPrompt(item)), B("删除", () =>
+                }, Palette.Tint), B("编辑", () => EditPrompt(item)), B("删除", () =>
                 {
                     if (MessageBox.Show(this, $"删除「{item.Title}」？", "提示词管理", MessageBoxButton.YesNo,
                         MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes &&
                         Save(items.Where(p => !ReferenceEquals(p, item)).ToList())) Render();
-                }));
+                }, "Danger"));
                 actions.Margin = new(12, 0, 0, 0);
                 DockPanel.SetDock(actions, Dock.Right);
                 card.Children.Add(actions);
                 var text = new StackPanel();
                 text.Children.Add(T(item.Title, 15, bold: true));
-                var preview = T(item.Body.ReplaceLineEndings(" "), 13, "#AAB4CB");
+                var preview = T(item.Body.ReplaceLineEndings(" "), 13, Palette.Muted);
                 preview.Margin = new(0, 6, 0, 0);
                 text.Children.Add(preview);
                 card.Children.Add(text);
-                list.Children.Add(new Border { Background = C("#191B23"), CornerRadius = new(10),
+                list.Children.Add(new Border { Background = C(Palette.Panel), BorderBrush = C(Palette.Outline), BorderThickness = new(1), CornerRadius = new(10),
                     Padding = new(16), Margin = new(0, 0, 0, 10), Child = card });
             }
             summary.Text = items.Count == 0 ? "还没有提示词，点击「新建提示词」添加第一条。" :
