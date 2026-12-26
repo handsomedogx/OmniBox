@@ -6,30 +6,32 @@ Windows x64 本地工具箱，支持音视频剪辑、图片处理、文档转�
 
 ## 下载与使用
 
-可在 [Releases](https://github.com/handsomedogx/OmniBox/releases) 查看已发布版本。本地构建产物在 `bin` 目录。
+可在 [Releases](https://github.com/handsomedogx/OmniBox/releases) 查看已发布版本。
 
+- **单文件版（推荐）** 只需下载 `OmniBox.exe`，放到任意文件夹双击运行。首次启动会自动将运行库和内置脚本解压到当前用户的临时目录。升级时先退出程序，再替换 EXE。
 - **安装版** 双击 `OmniBox-Setup-版本号-x64.exe`，选择是否创建桌面快捷方式，点击「立即安装」。程序安装在 `%LOCALAPPDATA%\Programs\OmniBox`，可从开始菜单启动。
-- **升级与修复** 退出 OmniBox 后运行安装包。安装器检查当前用户的安装记录和程序文件版本，旧版可升级，同版可修复，检测到更高版本时会停止。独立解压的便携版不参与识别。在「设置 → 关于 OmniBox」查看当前版本。
-- **卸载** 在 Windows 设置的「已安装的应用」中卸载。保留 `%LOCALAPPDATA%\OmniBox` 下的设置、任务记录和媒体组件，以及自行下载的模型。
-- **便携版** 解压整个 ZIP 文件后运行 `OmniBox.exe`。
+  - **升级与修复** 退出 OmniBox 后运行安装包。安装器只检查安装版，旧版可升级，同版可修复，检测到更高版本时会停止。在「设置 → 关于 OmniBox」查看当前版本。
+  - **卸载** 在 Windows 设置的「已安装的应用」中卸载。保留 `%LOCALAPPDATA%\OmniBox` 下的设置、任务记录和媒体组件，以及自行下载的模型。
 
-两个版本均自带 .NET 运行时。本地生成的安装包未签名。首次使用媒体功能，可在首页下载 FFmpeg。Word 转 PDF 依赖桌面版 Word，语音识别组件按需安装。
+两个版本均自带 .NET 桌面运行时，未进行代码签名。可在「设置 → 关于 OmniBox」查看第三方许可。已有 FFmpeg 和 FFprobe 的用户可继续使用原来的 `PATH`，也可在首页下载媒体组件。Word 转 PDF 依赖桌面版 Word，语音识别组件按需安装。
 
-## 生成安装包和便携包
+## 本地构建与发布
 
-在 Windows x64 上安装 .NET 11 SDK 和 PowerShell 7，然后在项目目录运行：
+在 Windows x64 上安装 .NET 11 SDK 和 PowerShell 7，在项目目录运行以下命令即可生成单文件版。重新发布前请先退出正在运行的 `dist\OmniBox.exe`。
 
 ```powershell
 pwsh -File ./distribution/Build.ps1
 ```
 
-如需同时生成安装版，安装 NSIS 3 并运行以下命令。若 `makensis.exe` 未加入 PATH，可用 `-Compiler` 指定其完整路径。
+成品在 `dist\OmniBox.exe`，校验文件在 `bin\OmniBox.exe.sha256`。为兼容 WPF 和需要从磁盘加载的组件，打包使用完整解压模式，.NET 11 SDK 可能提示 `NETSDK1244`。
+
+安装版可以单独构建。安装 NSIS 3 并运行以下命令。若 `makensis.exe` 未加入 PATH，可用 `-Compiler` 指定其完整路径。
 
 ```powershell
 pwsh -File ./distribution/Build-Setup.ps1
 ```
 
-便携版构建脚本会在 bin 目录生成 ZIP 和 SHA-256 校验文件。版本号取自 OmniBox.csproj。公开发布前，请核对版本、第三方许可、签名和发布说明。脚本只在本地构建，不上传任何文件。推送与项目版本对应的版本标签（如 v0.6.0）会触发 GitHub Actions，在 Windows 上构建并校验安装包、便携包，使用 distribution/Release.md 发布 GitHub Release。
+安装包 `OmniBox-Setup-版本号-x64.exe` 和对应的 SHA-256 校验文件在 `bin` 目录。版本号取自 `OmniBox.csproj`。脚本只在本地构建，不上传任何文件。公开发布前请核对版本、第三方许可、签名和发布说明。推送与项目版本对应的新版本标签会触发 GitHub Actions，构建并校验单文件版和安装版，使用 `distribution/Release.md` 发布 GitHub Release。
 
 核心设计理念：
 
@@ -49,11 +51,11 @@ pwsh -File ./distribution/Build-Setup.ps1
 
 - Whisper 支持 TXT 和 SRT。下载多语言版 `ggml-small.bin` 等文件，再选择本地模型。
 - Qwen3-ASR-1.7B 支持 TXT，可选中文、自动检测、英语或日语。当前未集成强制对齐模型，需要字幕时请切换回 Whisper。
-- Qwen 组件单独存储在 `%LOCALAPPDATA%\OmniBox\ai`，升级和卸载主程序均保留。已有完整的官方双分片模型可直接选择目录。安装需要 uv，建议预留 20 GB 可用空间。点击「安装 Qwen 组件」确认后，程序通过 uv 安装 Python 3.12、PyTorch CUDA 12.8 和 qwen-asr。缺少模型时从 ModelScope 下载约 4.70 GB，并逐文件校验 SHA-256。也可在程序目录运行 `uv run --no-project --python 3.12 qwen_install.py`。
+- Qwen 组件单独存储在 `%LOCALAPPDATA%\OmniBox\ai`，升级和卸载主程序均保留。已有完整的官方双分片模型可直接选择目录。安装需要 uv，建议预留 20 GB 可用空间。点击「安装 Qwen 组件」确认后，程序通过 uv 安装 Python 3.12、PyTorch CUDA 12.8 和 qwen-asr。缺少模型时从 ModelScope 下载约 4.70 GB，并逐文件校验 SHA-256。单文件版已内置安装脚本。使用源码或安装版时，也可在脚本目录运行 `uv run --no-project --python 3.12 qwen_install.py`。
 - 识别时仅加载本地文件，优先使用 CUDA，CUDA 不可用时使用 CPU。每个文件运行独立进程，结束后释放资源。超过 100 秒的录音会在约 90 至 100 秒间的低音量处切分，分段处可能出现断句误差。
 录音会临时解码为 WAV，结束后自动删除。设置与最近 150 条记录保存在 %LOCALAPPDATA%\OmniBox。
 
-开发环境为 Windows x64、.NET 11 SDK。使用 dotnet restore -s https://api.nuget.org/v3/index.json 和 dotnet build -c Release 构建。FFmpeg 和 FFprobe 可放在程序旁、C:\ffmpeg\bin 或 PATH 中。
+开发环境为 Windows x64、.NET 11 SDK。使用 dotnet restore -s https://api.nuget.org/v3/index.json 和 dotnet build -c Release 构建。FFmpeg 和 FFprobe 依次从 EXE 同目录、程序运行库目录、应用下载的媒体组件目录、`C:\ffmpeg\bin` 和 `PATH` 查找。在「设置 → 本地组件」中可查看实际使用的路径。
 
 
 ## 剪辑与新增工具

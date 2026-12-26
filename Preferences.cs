@@ -106,6 +106,8 @@ partial class Box
                     DockPanel.SetDock(release, Dock.Right);
                     var mark = new Image { Source = BrandMark(), Height = 42 };
                     Add(new DockPanel { Children = { release, Row(mark, T("OmniBox", 23, bold: true), T($"v{AppVersion}   ·   Windows x64", 13, Palette.Muted)) } });
+                    var notices = Path.Combine(AppContext.BaseDirectory, "Notices");
+                    if (Directory.Exists(notices)) Add(B("查看第三方许可", () => Open(notices)));
                 });
                 Section(() =>
                 {

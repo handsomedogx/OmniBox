@@ -111,14 +111,15 @@ partial class Box
         var token = timer;
         using var install = qwenInstall = new CancellationTokenSource();
         try {
+            var script = Path.Combine(AppContext.BaseDirectory, "qwen_install.py");
             var start = new ProcessStartInfo(uv) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
-            foreach (var arg in new[] { "run", "--no-project", "--python", "3.12", "python", "-I", "qwen_install.py" }) start.ArgumentList.Add(arg);
+            foreach (var arg in new[] { "run", "--no-project", "--python", "3.12", "python", "-I", script }) start.ArgumentList.Add(arg);
             if (runtimeOnly) start.ArgumentList.Add("--runtime-only");
             using var p = Process.Start(start)!;
             using var registration = Engine.StopProcessOnCancel(p, install.Token);
             await p.WaitForExitAsync();
             install.Token.ThrowIfCancellationRequested();
-            if (p.ExitCode != 0) throw new Exception($"安装失败，退出码 {p.ExitCode}。请检查网络与磁盘空间，或在程序目录运行 uv run --no-project --python 3.12 qwen_install.py 查看详情。");
+            if (p.ExitCode != 0) throw new Exception($"安装失败，退出码 {p.ExitCode}。请检查网络与磁盘空间，或在终端运行以下命令查看详情。\nuv run --no-project --python 3.12 python -I \"{script}\"{(runtimeOnly ? " --runtime-only" : "")}");
             if (!runtimeOnly) {
                 qwenDir = Path.Combine(store, "ai", Qwen.Name);
                 File.WriteAllText(Path.Combine(store, "qwen-model"), qwenDir);

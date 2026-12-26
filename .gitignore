@@ -1,4 +1,5 @@
 bin/
+dist/
 obj/
 models/
 *.log

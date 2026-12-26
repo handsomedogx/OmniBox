@@ -18,16 +18,18 @@ jobs:
       - name: Build and verify Windows x64 packages
         shell: pwsh
         run: |
-          $version = ([xml](Get-Content OmniBox.csproj -Raw)).Project.PropertyGroup.Version
+          $version = ([xml](Get-Content OmniBox.csproj -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
           if ($env:GITHUB_REF_NAME -cne "v$version") { throw "Version mismatch" }
+          ./distribution/Build.ps1
           $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (!(Test-Path $compiler)) {
             choco install nsis -y --no-progress
             if ($LASTEXITCODE) { throw "NSIS installation failed" }
           }
           ./distribution/Build-Setup.ps1 -Compiler $compiler
-          foreach ($file in "OmniBox-$version-win-x64.zip","OmniBox-Setup-$version-x64.exe") {
-            if ((Get-FileHash "bin/$file").Hash -ne (Get-Content "bin/$file.sha256").Split(' ')[0]) {
+          foreach ($file in "dist/OmniBox.exe","bin/OmniBox-Setup-$version-x64.exe") {
+            $name = Split-Path $file -Leaf
+            if ((Get-FileHash $file).Hash -ne (Get-Content "bin/$name.sha256").Split(' ')[0]) {
               throw "Invalid checksum for $file"
             }
           }
@@ -38,6 +40,5 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $v = $tag.Substring(1)
-          $zip = "bin/OmniBox-$v-win-x64.zip"
-          $exe = "bin/OmniBox-Setup-$v-x64.exe"
-          gh release create $tag --verify-tag --title "OmniBox $tag" --notes-file distribution/Release.md $exe "$exe.sha256" $zip "$zip.sha256"
+          $setup = "bin/OmniBox-Setup-$v-x64.exe"
+          gh release create $tag --verify-tag --title "OmniBox $tag" --notes-file distribution/Release.md dist/OmniBox.exe bin/OmniBox.exe.sha256 $setup "$setup.sha256"

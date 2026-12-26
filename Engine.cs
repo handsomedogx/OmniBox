@@ -14,7 +14,9 @@ static partial class Engine
     public static string MediaDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OmniBox", "media", "9.1");
     public static string Bin(string exe)
     {
-        foreach (var folder in new[] { AppContext.BaseDirectory, MediaDir, @"C:\ffmpeg\bin" }.Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';')))
+        // In a self-extracting bundle BaseDirectory holds the unpacked files, not the original EXE.
+        var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+        foreach (var folder in new[] { exeDir, AppContext.BaseDirectory, MediaDir, @"C:\ffmpeg\bin" }.Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(';')))
         {
             var p = Path.Combine(folder, exe + ".exe");
             if (Path.IsPathFullyQualified(p) && File.Exists(p)) return p;

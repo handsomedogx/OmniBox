@@ -1,22 +1,23 @@
+[CmdletBinding(DefaultParameterSetName='SingleFile')]
+param(
+    [Parameter(ParameterSetName='SingleFile')][switch]$SingleFile,
+    [Parameter(ParameterSetName='Setup',Mandatory)][string]$SetupRoot
+)
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
-$version=([xml](Get-Content OmniBox.csproj -Raw)).Project.PropertyGroup.Version
-$name="OmniBox-$version-win-x64"
-$root=Join-Path $PWD "bin/package-$([guid]::NewGuid().ToString('N'))"
-$publish=Join-Path $root 'publish'
-$stage=Join-Path $root 'OmniBox'
-$notices=Join-Path $stage 'Notices'
-New-Item -ItemType Directory -Path $notices -Force | Out-Null
-dotnet publish OmniBox.csproj -r win-x64 --self-contained true -c Release -p:DebugType=None -p:SatelliteResourceLanguages=zh-Hans -o $publish --source https://api.nuget.org/v3/index.json
-if($LASTEXITCODE){throw "Publish failed"}
-Get-ChildItem $publish -File | Where-Object {$_.Extension -ne '.pdb'} | Copy-Item -Destination $stage
-foreach($sub in @('zh-Hans','runtimes/win-x64')){
-    $dest=Join-Path $stage $sub
-    New-Item -Type Directory -Path $dest -Force | Out-Null
-    Get-ChildItem (Join-Path $publish $sub) -File | Where-Object {$_.Extension -ne '.pdb'} | Copy-Item -Destination $dest
-}
+# Build-Setup.ps1 requests a fresh, unpacked directory for NSIS.
+$root=if($SetupRoot){$SetupRoot}else{Join-Path $PWD "obj/package-$([guid]::NewGuid().ToString('N'))"}
+$publish=Join-Path $root 'OmniBox'
+$notices=Join-Path $root 'Notices'
+New-Item -ItemType Directory -Path $root | Out-Null
+New-Item -ItemType Directory -Path $notices | Out-Null
+$options=@('-r','win-x64','-p:SelfContained=true','-p:Configuration=Release','-p:DebugType=None','-p:SatelliteResourceLanguages=zh-Hans')
+if(!$SetupRoot){$options+='-p:PublishSingleFile=true'}
+dotnet restore OmniBox.csproj @options --source https://api.nuget.org/v3/index.json
+if($LASTEXITCODE){throw 'Restore failed'}
+
+# Include the same third-party notices in both distributions.
 Copy-Item "$PSScriptRoot/Notices/*" $notices
-(Get-Content "$PSScriptRoot/开始使用.txt" -Raw).Replace("0.1.0",$version) | Set-Content "$stage/开始使用.txt" -Encoding utf8BOM
 $assets=Get-Content obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable
 $cache=@($assets.packageFolders.Keys)[0]
 $packages=@($assets.libraries.Keys | Where-Object {$_ -notmatch 'linux|android|ios|macOS|Metal|maccatalyst|tvos|wasm'})
@@ -31,10 +32,17 @@ foreach($p in $packages){
     }
 }
 if(!(Get-ChildItem $notices -Filter 'Microsoft.NETCore.App.Runtime.win-x64*LICENSE*')){throw 'Missing .NET runtime notices'}
-$zip=Join-Path $PWD "bin/$name.zip"
-if(Test-Path $zip){$zip=Join-Path $PWD "bin/$name-$(Get-Date -Format yyyyMMdd-HHmmss).zip"}
-[IO.Compression.ZipFile]::CreateFromDirectory($stage,$zip,[IO.Compression.CompressionLevel]::Optimal,$true)
-$hash=(Get-FileHash $zip -Algorithm SHA256).Hash
-"$hash  $(Split-Path $zip -Leaf)" | Set-Content "$zip.sha256" -Encoding ascii
-$zip
+
+dotnet publish OmniBox.csproj @options --no-restore "-p:DistributionNotices=$notices" -o $publish
+if($LASTEXITCODE){throw 'Publish failed'}
+if($SetupRoot){return}
+
+$files=@(Get-ChildItem -LiteralPath $publish -Force)
+if($files.Count -ne 1 -or $files[0].Name -ne 'OmniBox.exe'){throw 'Expected only OmniBox.exe'}
+$exe=Join-Path $PWD 'dist/OmniBox.exe'
+New-Item -ItemType Directory -Path dist -Force | Out-Null
+Move-Item -LiteralPath $files[0].FullName -Destination $exe -Force
+$hash=(Get-FileHash $exe -Algorithm SHA256).Hash
+"$hash  OmniBox.exe" | Set-Content 'bin/OmniBox.exe.sha256' -Encoding ascii
+$exe
 $hash

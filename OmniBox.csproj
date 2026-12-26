@@ -1,12 +1,48 @@
 <Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><ApplicationIcon>Assets/OmniBox.ico</ApplicationIcon><Version>0.6.0</Version><Product>OmniBox</Product><OutputType>WinExe</OutputType><TargetFramework>net11.0-windows</TargetFramework><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><PlatformTarget>x64</PlatformTarget></PropertyGroup>
-<ItemGroup><Resource Include="Assets/OmniBox.ico"/><Resource Include="Assets/Workbench/*.png"/></ItemGroup>
-<ItemGroup><PackageReference Include="Whisper.net" Version="1.9.1"/><PackageReference Include="Whisper.net.Runtime" Version="1.9.1"/></ItemGroup>
+  <PropertyGroup>
+    <ApplicationIcon>Assets/OmniBox.ico</ApplicationIcon>
+    <Version>0.6.0</Version>
+    <Product>OmniBox</Product>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
 
-<ItemGroup>
-<PackageReference Include="PDFtoImage" Version="6.0.0"/>
-<PackageReference Include="QRCoder" Version="1.9.0"/>
-<PackageReference Include="DiffPlex" Version="1.9.0"/>
-<PackageReference Include="AvalonEdit" Version="6.3.1.120"/></ItemGroup><ItemGroup><None Update="qwen_*.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup></Project>
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <!-- WPF, Whisper and the Qwen scripts need real files in AppContext.BaseDirectory. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <DebugType>None</DebugType>
+  </PropertyGroup>
 
+  <ItemGroup>
+    <Resource Include="Assets/OmniBox.ico"/>
+    <Resource Include="Assets/Workbench/*.png"/>
+    <None Update="qwen_*.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(DistributionNotices)/*" Condition="'$(DistributionNotices)' != ''"
+             Link="Notices/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Whisper.net" Version="1.9.1"/>
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1"/>
+    <PackageReference Include="PDFtoImage" Version="6.0.0"/>
+    <PackageReference Include="QRCoder" Version="1.9.0"/>
+    <PackageReference Include="DiffPlex" Version="1.9.0"/>
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120"/>
+  </ItemGroup>
+
+  <!-- SkiaSharp ships native symbols and Whisper adds all three Windows architectures. -->
+  <Target Name="FilterDistributionAssets" AfterTargets="ComputeResolvedFilesToPublishList"
+          Condition="'$(RuntimeIdentifier)' == 'win-x64' and ('$(PublishSingleFile)' == 'true' or '$(DistributionNotices)' != '')">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+          Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb' or
+                     $([System.Text.RegularExpressions.Regex]::IsMatch('%(ResolvedFileToPublish.RelativePath)', '^runtimes[/\\]win-(arm64|x86)[/\\]'))" />
+    </ItemGroup>
+  </Target>
+</Project>
