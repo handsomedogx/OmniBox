@@ -142,18 +142,32 @@ partial class Box
             Shot("compression");
             Tool(22, [sample, Path.Combine(output, "empty.png")]);
             UpdateLayout();
-            var keepName = FindControls<CheckBox>(page).Single(c => Equals(c.Content, "保留原文件名"));
+            var removeName = FindControls<CheckBox>(page).Single(c => Equals(c.Content, "删除原文件名（保留扩展名）"));
             var names = FindControls<ListBox>(page).Single();
             Check(names.Items.Count == 2 && names.Items[0].ToString()!.EndsWith("→     001.png") &&
                   names.Items[1].ToString()!.EndsWith("→     002.png"), "默认按序号重命名");
-            keepName.IsChecked = true;
+            removeName.IsChecked = false;
             Check(names.Items[0].ToString()!.EndsWith("image001.png"), "保留原文件名");
-            keepName.IsChecked = false;
-            Check(names.Items[0].ToString()!.EndsWith("→     001.png"), "取消保留原文件名");
-            var rule = new RenameRule("test_", "", "", "", "8", "2", false, true);
+            removeName.IsChecked = true;
+            Check(names.Items[0].ToString()!.EndsWith("→     001.png"), "删除原文件名");
+            removeName.IsChecked = false;
+            var rule = new RenameRule("test_", "", "", "", "8", "2", false, true, true);
             RememberTool(22, new(DateTimeOffset.Now, "重命名规则", "test_08", System.Text.Json.JsonSerializer.Serialize(rule)));
             InPicker(() => Tap(Named(page, "历史记录")), dialog => Tap(Named(dialog, "回填")));
-            Check(names.Items[0].ToString()!.EndsWith("test_08.png") && File.Exists(sample), "仅回填重命名规则");
+            Check(removeName.IsChecked == true && names.Items[0].ToString()!.EndsWith("test_08.png") && File.Exists(sample), "仅回填重命名规则");
+            var randomStep = FindControls<CheckBox>(page).Single(c => Equals(c.Content, "随机跳数"));
+            var secondName = names.Items[1].ToString()!;
+            Check(randomStep.IsChecked == true && int.Parse(secondName.Split("test_")[1][..2]) is >= 9 and <= 17, "随机跳数范围");
+            removeName.IsChecked = false;
+            removeName.IsChecked = true;
+            Check(names.Items[1].ToString() == secondName, "刷新预览应保留随机编号");
+            HandleDrop(new DataObject(DataFormats.FileDrop, new[] { sample }), 0);
+            Check(FindControls<ListBox>(page).Single() == names && names.Items.Count == 1 &&
+                  names.Items[0].ToString() == "image.png     →     test_08.png" &&
+                  FindControls<TextBlock>(page).Any(t => t.Text == "重命名预览 · 1 个文件"), "拖入新文件保留表单并更新数量");
+            Choose([sample, Path.Combine(output, "empty.png")], 22);
+            Check(names.Items.Count == 2 && names.Items[1].ToString() == secondName && randomStep.IsChecked == true,
+                "重新选择文件保留随机编号");
             Tool(12, null);
             await Task.Delay(130);
             Shot("volume");

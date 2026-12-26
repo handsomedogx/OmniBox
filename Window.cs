@@ -205,6 +205,7 @@ partial class Box : Window
             return;
         }
         if (!files.All(File.Exists)) { Note("请选择文件"); return; }
+        if (id == 22 && page.Tag is Action<string[]> replaceBatch) { replaceBatch(files); return; }
         if (id is 19 or 22) { Tool(id, files); return; }
         var ids = Enumerable.Range(0, 15).Where(i => i != 7 && i != 8).Where(i => files.All(f => File.Exists(f) && Allowed(i).Contains(Path.GetExtension(f).TrimStart('.').ToLowerInvariant()))).ToArray();
         if (ids.Length == 0 && id < 0) ids = [19, 22]; if (ids.Length == 0) { Note("没有适用于全部文件的工具，请按文件类型分批添加。"); return; }

@@ -45,5 +45,22 @@ partial class Box
             throw new InvalidOperationException("未阻止重命名目标冲突");
         }
         catch (IOException) { }
+
+        string[] batch = [renamed[0], Path.Combine(root, "other.jpg")];
+        string[] Plan(int start) => RenamePlan(batch, "照片_", "", "", "", start, 3, true, keepOriginal: false, randomSeed: 42);
+        try
+        {
+            Plan(int.MaxValue);
+            throw new InvalidOperationException("随机编号超出范围时未阻止重命名");
+        }
+        catch (IOException) { }
+        var preview = Plan(8);
+        var confirmed = Plan(8);
+        Check(preview.SequenceEqual(confirmed) && Path.GetFileName(preview[0]) == "照片_008.jpg" &&
+              int.Parse(Path.GetFileNameWithoutExtension(preview[1]).Split('_')[1]) is >= 9 and <= 17,
+              "随机编号预览与确认不一致或超出范围");
+        ApplyRename(batch, confirmed);
+        Check(await File.ReadAllTextAsync(preview[0]) == "sample" && await File.ReadAllTextAsync(preview[1]) == "other",
+              "随机编号重命名结果与预览不一致");
     }
 }
