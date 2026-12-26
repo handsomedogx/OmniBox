@@ -117,3 +117,11 @@ JSON 树行内编辑测试使用模拟剪贴板和控件事件，验证占位行
 - Built Release with zero warnings or errors. All 41 audit checks, six reliability checks, extra conversions and workbench checks passed against isolated local fixtures.
 - Verified two-column layout at 850 × 580, image preview, prompt selection, and top-right history buttons on all nine supported tools, including file selection states.
 - Checked time shortcuts, saved conversion inputs and results, QR regeneration, historical hash matching, rename rule preview and currency rate restoration.
+
+## 0.7.0 · 2026-12-26
+
+- Ran `--workbench-check`, `--quality-check` and `--extras` against the standalone Windows x64 EXE. The workbench, all six reliability checks and the conversion checks passed.
+- Confirmed that dropping or reselecting files preserves the rename form and that history restores the random step option. Recomputing a preview kept the same numbers.
+- Renamed two isolated test files using a fixed seed. Both names and contents matched the preview. The same test rejected an overflowing starting sequence before changing any files.
+- Compared the installer payload with the previous release. Both contained the same 310 relative file paths, including the third-party notices, Qwen scripts and x64 Whisper libraries.
+- Verified both local SHA-256 files, the installer archive and its uninstall manifest. The installer was not run.
